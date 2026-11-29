@@ -1,10 +1,10 @@
 {
   "phone": {
-    "versionName": "1.14.2-lzcy1.6.2",
-    "versionCode": 63010602,
-    "apkUrl": "https://github.com/lzcy1326/stash-player-android/releases/download/phone-v1.14.2-lzcy1.6.2/StashPlayer-Mobile-1.14.2-lzcy1.6.2.apk",
-    "releaseUrl": "https://github.com/lzcy1326/stash-player-android/releases/tag/phone-v1.14.2-lzcy1.6.2",
-    "notes": "优化检查更新卡片，显示下载进度与速度，切换页签后恢复下载。同步上游随机播放修复。"
+    "versionName": "1.14.3-lzcy1.6.3",
+    "versionCode": 64010603,
+    "apkUrl": "https://github.com/lzcy1326/stash-player-android/releases/download/phone-v1.14.3-lzcy1.6.3/StashPlayer-Mobile-1.14.3-lzcy1.6.3.apk",
+    "releaseUrl": "https://github.com/lzcy1326/stash-player-android/releases/tag/phone-v1.14.3-lzcy1.6.3",
+    "notes": "影片卡片支持停稳后按行自动预览，预览时隐藏封面按钮。修复自选语言后可能闪退，并同步收藏随机排序修复。"
   },
   "tv": {
     "versionName": "1.14.1-lzcy1.6.0",
