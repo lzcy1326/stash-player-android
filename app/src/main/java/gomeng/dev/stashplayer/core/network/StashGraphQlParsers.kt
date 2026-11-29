@@ -900,6 +900,8 @@ private data class ApiScene(
             progress = progress,
             isInWatchLater = false,
             thumbnailUrl = paths.bestThumbnailUrl(),
+            previewWebpUrl = paths?.webp?.trim()?.takeIf { it.isNotEmpty() },
+            previewVideoUrl = paths?.preview?.trim()?.takeIf { it.isNotEmpty() },
             playCount = playCount,
             metadataBadges = buildSceneCardMetadataBadges(
                 width = file?.width,
@@ -943,8 +945,6 @@ private data class ApiScenePaths(
 
 private fun ApiScenePaths?.bestThumbnailUrl(): String? = listOf(
     this?.screenshot,
-    this?.preview,
-    this?.webp,
     this?.sprite,
 ).firstNotBlankOrNull()
 

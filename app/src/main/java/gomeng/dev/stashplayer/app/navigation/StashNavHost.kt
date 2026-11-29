@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
 import android.net.Uri
+import gomeng.dev.stashplayer.core.ui.components.ScenePreviewHost
 import gomeng.dev.stashplayer.core.ui.components.openSupportUrl
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.PlaylistPlay
@@ -497,7 +498,7 @@ fun StashNavHost(
                 onDismiss = { updateChangelogNotice = null },
             )
         }
-        Box(Modifier.fillMaxSize()) {
+        ScenePreviewHost(navBackStackEntry, runtimeProfile, activeGalleryPhotoViewer == null && updateChangelogNotice == null) {
             Scaffold(
                 snackbarHost = { SnackbarHost(snackbarHostState) },
                 bottomBar = {

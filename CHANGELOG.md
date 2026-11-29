@@ -4,6 +4,18 @@ All notable changes to Stash Android Player are documented here.
 
 When bumping `versionName`, add a new section for the release version and summarize the changes since the previous version. Use the matching section for the GitHub Release notes.
 
+## 手机端 [1.14.3-lzcy1.6.3] - 2026-11-29
+
+### LZCY 个人版改进
+
+- **影片卡片支持自动预览。** 在探索、演员关联影片和厂商关联影片等页面，滑动停稳后，屏幕中央的一行先预览左侧，再预览右侧。每张静音播放一轮，继续滑动或点按时立即停止。
+- **预览画面更干净。** 预览时隐藏该卡片上的快捷按钮、清晰度、时长、播放图标和进度条。预览结束后恢复，卡片位置保持不变。
+- **修复部分手动设置应用语言后，打开首页可能闪退的问题。**
+
+### 上游 v1.14.3 同步
+
+- 修复「探索」页开启「仅显示收藏」后无法随机排序的问题。
+
 ## 手机端 [1.14.2-lzcy1.6.2] - 2026-11-28
 
 ### LZCY 个人版改进

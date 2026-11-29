@@ -8,6 +8,7 @@ import android.content.ContextWrapper
 import android.content.res.Configuration
 import android.os.Build
 import android.view.WindowManager
+import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
@@ -116,6 +117,7 @@ fun StashPlayerAppRoot() {
             appSessionUnlocked = true
         }
     }
+    val activityResultOwner = LocalActivityResultRegistryOwner.current
     val localizedContext = remember(context, appLanguage) {
         context.withStashAppLanguage(appLanguage)
     }
@@ -137,6 +139,7 @@ fun StashPlayerAppRoot() {
     )
 
     CompositionLocalProvider(
+        *listOfNotNull(activityResultOwner?.let { LocalActivityResultRegistryOwner provides it }).toTypedArray(),
         LocalContext provides localizedContext,
         LocalConfiguration provides localizedConfiguration,
     ) {

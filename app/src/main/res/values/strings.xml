@@ -1295,5 +1295,6 @@
     <string name="search_history_favorite">즐겨찾기에 추가: %1$s</string>
     <string name="search_history_unfavorite">즐겨찾기에서 제거: %1$s</string>
     <string name="search_history_write_failed">검색 기록을 저장하지 못했습니다.</string>
+    <string name="scene_card_preview_playing">미리보기 중</string>
 </resources>
 

@@ -75,7 +75,9 @@ fun SceneCard(
     onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
     prioritizeStudioCode: Boolean = false,
+    allowAutoPreview: Boolean = true,
 ) {
+    val preview = rememberSceneCardPreview(scene, allowAutoPreview && !isSelected)
     val hapticFeedback = LocalHapticFeedback.current
     val sceneCardLongClick = onLongClick?.let { longClick ->
         {
@@ -98,6 +100,7 @@ fun SceneCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(thumbnailHeight)
+                    .then(preview.modifier)
                     .stashThumbnailClip()
                     .background(MaterialTheme.colorScheme.surfaceVariant),
             ) {
@@ -109,120 +112,127 @@ fun SceneCard(
                         contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                     )
                 }
-                StashGradientScrim(modifier = Modifier.matchParentSize())
-                if (isSelected) {
-                    Badge(modifier = Modifier.align(Alignment.TopStart).padding(12.dp)) {
-                        Text(stashString(R.string.auto_kr_0298))
+                preview.Render(Modifier.matchParentSize())
+                if (preview.playing) {
+                    Badge(modifier = Modifier.align(Alignment.TopStart).padding(8.dp)) {
+                        Text(stashString(R.string.scene_card_preview_playing))
                     }
-                }
-                if (scene.metadataBadges.isNotEmpty() || isLocalFavorite || isInWatchLater) {
-                    Column(
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .fillMaxWidth()
-                            .padding(
-                                start = 8.dp,
-                                end = 52.dp,
-                                bottom = if (showProgress && scene.progress > 0f) 10.dp else 8.dp,
-                            ),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                        horizontalAlignment = Alignment.Start,
-                    ) {
-                        if (isLocalFavorite || isInWatchLater) {
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                if (isLocalFavorite) {
-                                    Badge {
-                                        Text(favoriteBadgeLabel())
+                } else {
+                    StashGradientScrim(modifier = Modifier.matchParentSize())
+                    if (isSelected) {
+                        Badge(modifier = Modifier.align(Alignment.TopStart).padding(12.dp)) {
+                            Text(stashString(R.string.auto_kr_0298))
+                        }
+                    }
+                    if (scene.metadataBadges.isNotEmpty() || isLocalFavorite || isInWatchLater) {
+                        Column(
+                            modifier = Modifier
+                                .align(Alignment.BottomStart)
+                                .fillMaxWidth()
+                                .padding(
+                                    start = 8.dp,
+                                    end = 52.dp,
+                                    bottom = if (showProgress && scene.progress > 0f) 10.dp else 8.dp,
+                                ),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            horizontalAlignment = Alignment.Start,
+                        ) {
+                            if (isLocalFavorite || isInWatchLater) {
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    if (isLocalFavorite) {
+                                        Badge {
+                                            Text(favoriteBadgeLabel())
+                                        }
+                                    }
+                                    if (isInWatchLater) {
+                                        Badge {
+                                            Text(watchLaterBadgeLabel())
+                                        }
                                     }
                                 }
-                                if (isInWatchLater) {
-                                    Badge {
-                                        Text(watchLaterBadgeLabel())
+                            }
+                            if (scene.metadataBadges.isNotEmpty()) {
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    scene.metadataBadges.take(3).forEach { badge ->
+                                        StashMetadataBadge(
+                                            badge = StashMetadataBadgeModel(
+                                                label = badge.label,
+                                                contentDescription = badge.label,
+                                            ),
+                                        )
                                     }
                                 }
                             }
                         }
-                        if (scene.metadataBadges.isNotEmpty()) {
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                scene.metadataBadges.take(3).forEach { badge ->
-                                    StashMetadataBadge(
-                                        badge = StashMetadataBadgeModel(
-                                            label = badge.label,
-                                            contentDescription = badge.label,
-                                        ),
-                                    )
-                                }
+                    }
+                    if (showQuickActions) {
+                        Row(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            onToggleFavorite?.let { toggle ->
+                                val copy = favoriteSceneCardActionCopy(isLocalFavorite)
+                                SceneCardOverlayButton(
+                                    icon = if (isLocalFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                                    copy = copy,
+                                    onClick = toggle,
+                                )
+                            }
+                            onToggleWatchLater?.let { toggle ->
+                                val copy = watchLaterSceneCardActionCopy(isInWatchLater)
+                                SceneCardOverlayButton(
+                                    icon = if (isInWatchLater) Icons.Filled.Bookmarks else Icons.Outlined.Bookmarks,
+                                    copy = copy,
+                                    onClick = toggle,
+                                )
+                            }
+                            onAddToQueue?.let { add ->
+                                val copy = queueSceneCardActionCopy(isInQueue)
+                                SceneCardOverlayButton(
+                                    icon = if (isInQueue) Icons.Outlined.Close else Icons.AutoMirrored.Outlined.PlaylistPlay,
+                                    copy = copy,
+                                    onClick = add,
+                                )
                             }
                         }
                     }
-                }
-                if (showQuickActions) {
-                    Row(
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        onToggleFavorite?.let { toggle ->
-                            val copy = favoriteSceneCardActionCopy(isLocalFavorite)
-                            SceneCardOverlayButton(
-                                icon = if (isLocalFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
-                                copy = copy,
-                                onClick = toggle,
-                            )
-                        }
-                        onToggleWatchLater?.let { toggle ->
-                            val copy = watchLaterSceneCardActionCopy(isInWatchLater)
-                            SceneCardOverlayButton(
-                                icon = if (isInWatchLater) Icons.Filled.Bookmarks else Icons.Outlined.Bookmarks,
-                                copy = copy,
-                                onClick = toggle,
-                            )
-                        }
-                        onAddToQueue?.let { add ->
-                            val copy = queueSceneCardActionCopy(isInQueue)
-                            SceneCardOverlayButton(
-                                icon = if (isInQueue) Icons.Outlined.Close else Icons.AutoMirrored.Outlined.PlaylistPlay,
-                                copy = copy,
-                                onClick = add,
-                            )
-                        }
-                    }
-                }
-                if (showProgress && scene.progress > 0f) {
-                    LinearProgressIndicator(
-                        progress = { scene.progress },
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .fillMaxWidth()
-                            .height(4.dp),
-                        trackColor = Color.Transparent,
-                    )
-                }
-                val playerChrome = stashSurfaceTreatment(StashSurfaceRole.PlayerFullscreenChrome)
-                Surface(
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(8.dp)
-                        .size(34.dp),
-                    shape = RoundedCornerShape(999.dp),
-                    color = playerChrome.containerRole
-                        .toStashSurfaceThemeColor()
-                        .copy(alpha = playerChrome.containerAlpha),
-                    contentColor = playerChrome.contentRole.toStashSurfaceThemeColor(),
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Outlined.PlayArrow,
-                            contentDescription = null,
+                    if (showProgress && scene.progress > 0f) {
+                        LinearProgressIndicator(
+                            progress = { scene.progress },
+                            modifier = Modifier
+                                .align(Alignment.BottomStart)
+                                .fillMaxWidth()
+                                .height(4.dp),
+                            trackColor = Color.Transparent,
                         )
+                    }
+                    val playerChrome = stashSurfaceTreatment(StashSurfaceRole.PlayerFullscreenChrome)
+                    Surface(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(8.dp)
+                            .size(34.dp),
+                        shape = RoundedCornerShape(999.dp),
+                        color = playerChrome.containerRole
+                            .toStashSurfaceThemeColor()
+                            .copy(alpha = playerChrome.containerAlpha),
+                        contentColor = playerChrome.contentRole.toStashSurfaceThemeColor(),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Outlined.PlayArrow,
+                                contentDescription = null,
+                            )
+                        }
                     }
                 }
             }

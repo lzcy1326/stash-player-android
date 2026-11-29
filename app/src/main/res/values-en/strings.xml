@@ -1294,4 +1294,5 @@
     <string name="search_history_favorite">Favorite search: %1$s</string>
     <string name="search_history_unfavorite">Unfavorite search: %1$s</string>
     <string name="search_history_write_failed">Could not save search history.</string>
+    <string name="scene_card_preview_playing">Previewing</string>
 </resources>

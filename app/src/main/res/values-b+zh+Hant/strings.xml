@@ -1293,4 +1293,5 @@
     <string name="search_history_favorite">收藏搜尋詞：%1$s</string>
     <string name="search_history_unfavorite">取消收藏搜尋詞：%1$s</string>
     <string name="search_history_write_failed">無法儲存搜尋記錄。</string>
+    <string name="scene_card_preview_playing">預覽中</string>
 </resources>

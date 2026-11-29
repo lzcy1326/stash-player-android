@@ -23,6 +23,8 @@ data class SceneCardModel(
     val tagChips: List<SceneCardTagChip> = emptyList(),
     val studioCode: String? = null,
     val releaseDate: String? = null,
+    val previewWebpUrl: String? = null,
+    val previewVideoUrl: String? = null,
 ) {
     val subtitle: String
         get() = buildList {
