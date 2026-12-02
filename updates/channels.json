@@ -1,10 +1,10 @@
 {
   "phone": {
-    "versionName": "1.14.3-lzcy1.6.3",
-    "versionCode": 64010603,
-    "apkUrl": "https://github.com/lzcy1326/stash-player-android/releases/download/phone-v1.14.3-lzcy1.6.3/StashPlayer-Mobile-1.14.3-lzcy1.6.3.apk",
-    "releaseUrl": "https://github.com/lzcy1326/stash-player-android/releases/tag/phone-v1.14.3-lzcy1.6.3",
-    "notes": "影片卡片支持停稳后按行自动预览，预览时隐藏封面按钮。修复自选语言后可能闪退，并同步收藏随机排序修复。"
+    "versionName": "1.14.3-lzcy1.6.4",
+    "versionCode": 64010604,
+    "apkUrl": "https://github.com/lzcy1326/stash-player-android/releases/download/phone-v1.14.3-lzcy1.6.4/StashPlayer-Mobile-1.14.3-lzcy1.6.4.apk",
+    "releaseUrl": "https://github.com/lzcy1326/stash-player-android/releases/tag/phone-v1.14.3-lzcy1.6.4",
+    "notes": "首页更新横幅直达设置更新页。原下载入口失败或无数据时尝试 GitHub 官方备用入口，下载停滞后可重试。"
   },
   "tv": {
     "versionName": "1.14.1-lzcy1.6.0",
