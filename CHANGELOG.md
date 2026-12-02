@@ -4,6 +4,11 @@ All notable changes to Stash Android Player are documented here.
 
 When bumping `versionName`, add a new section for the release version and summarize the changes since the previous version. Use the matching section for the GitHub Release notes.
 
+## 手机端 [1.14.3-lzcy1.6.4] - 2026-12-03
+
+- 首页发现新版后，点击「查看更新」直接打开设置里的更新页，可查看更新日志和下载。
+- 原下载入口失败或连续 15 秒收不到数据时，应用会尝试 GitHub 官方备用入口。下载进度停滞后，可在更新页重试。两个入口均使用 GitHub 的文件下载服务。
+
 ## 手机端 [1.14.3-lzcy1.6.3] - 2026-11-29
 
 ### LZCY 个人版改进

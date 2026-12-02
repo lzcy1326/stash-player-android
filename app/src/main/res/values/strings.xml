@@ -413,6 +413,8 @@
     <string name="settings_support_update_install_action">업데이트 설치</string>
     <string name="settings_support_update_retry_action">다운로드 다시 시도</string>
     <string name="settings_support_update_retry_message">다운로드에 실패했습니다. 다시 시도하세요.</string>
+    <string name="settings_support_update_stalled">다운로드가 멈췄습니다. 연결을 확인하고 다시 시도하세요.</string>
+    <string name="settings_support_update_switching_source">다른 다운로드 경로에 연결하는 중…</string>
     <string name="settings_support_update_preparing">다운로드 준비 중…</string>
     <string name="settings_support_update_waiting_network">네트워크 연결 대기 중</string>
     <string name="settings_support_update_downloaded">다운로드 완료, 설치 가능</string>
@@ -427,6 +429,7 @@
     <string name="settings_support_update_checking">확인 중...</string>
     <string name="settings_support_update_available">새 버전 %1$s 사용 가능. 현재 버전: %2$s.</string>
     <string name="settings_support_update_available_snackbar">새 버전 %1$s 사용 가능</string>
+    <string name="settings_support_update_details_action">업데이트 보기</string>
     <string name="settings_support_update_current">최신 버전을 사용 중입니다. (%1$s)</string>
     <string name="settings_support_update_failed">업데이트를 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.</string>
     <string name="settings_support_update_download_button">업데이트 다운로드</string>

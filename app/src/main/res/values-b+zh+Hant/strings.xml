@@ -413,6 +413,8 @@
     <string name="settings_support_update_install_action">安裝更新</string>
     <string name="settings_support_update_retry_action">重試下載</string>
     <string name="settings_support_update_retry_message">下載失敗，請重試。</string>
+    <string name="settings_support_update_stalled">下載長時間沒有進度，請檢查網路後重試。</string>
+    <string name="settings_support_update_switching_source">正在連線至備用下載路徑…</string>
     <string name="settings_support_update_preparing">正在準備下載…</string>
     <string name="settings_support_update_waiting_network">等待網路連線</string>
     <string name="settings_support_update_downloaded">已下載，等待安裝</string>
@@ -427,6 +429,7 @@
     <string name="settings_support_update_checking">正在檢查...</string>
     <string name="settings_support_update_available">%1$s 版本可用。目前版本：%2$s。</string>
     <string name="settings_support_update_available_snackbar">%1$s版本可用</string>
+    <string name="settings_support_update_details_action">查看更新</string>
     <string name="settings_support_update_current">您正在使用最新版本。 (%1$s)</string>
     <string name="settings_support_update_failed">無法檢查更新。稍後再試一次。</string>
     <string name="settings_support_update_download_button">下載更新</string>

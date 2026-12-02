@@ -5,12 +5,16 @@ import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import java.util.concurrent.TimeUnit
 
 const val STASH_ANDROID_RELEASES_URL = "https://github.com/lzcy1326/stash-player-android/releases"
 const val STASH_ANDROID_LATEST_RELEASE_API_URL =
     "https://raw.githubusercontent.com/lzcy1326/stash-player-android/main/updates/channels.json"
+private const val GITHUB_RELEASE_API = "https://api.github.com/repos/lzcy1326/stash-player-android/releases"
+internal const val GITHUB_RELEASE_ASSET_API_PREFIX = "$GITHUB_RELEASE_API/assets/"
 
 data class AppUpdateApkAsset(
     val name: String,
@@ -57,6 +61,29 @@ class AppUpdateChecker(
             currentVersionName = currentVersionName,
             latestRelease = fetchLatestRelease(),
         )
+    }
+
+    internal suspend fun fetchAlternateDownloadUrl(asset: AppUpdateApkAsset): String? = withContext(Dispatchers.IO) {
+        val downloadPrefix = "$STASH_ANDROID_RELEASES_URL/download/"
+        if (!asset.downloadUrl.startsWith(downloadPrefix)) return@withContext null
+        val tag = asset.downloadUrl.removePrefix(downloadPrefix).substringBefore('/')
+        if (tag.isBlank()) return@withContext null
+        val request = Request.Builder()
+            .url(GITHUB_RELEASE_API.toHttpUrl().newBuilder().addPathSegment("tags").addPathSegment(tag).build())
+            .header("Accept", "application/vnd.github+json")
+            .header("User-Agent", "Stash-Android-Player")
+            .build()
+        val call = client.newCall(request)
+        call.timeout().timeout(6, TimeUnit.SECONDS)
+        call.execute().use { response ->
+            if (!response.isSuccessful) return@use null
+            val release = appUpdateMoshi.adapter(GitHubLatestReleaseResponse::class.java)
+                .fromJson(response.body?.string().orEmpty())
+            val id = release?.assets?.firstOrNull {
+                it.name == asset.name && it.browserDownloadUrl == asset.downloadUrl
+            }?.id?.takeIf { it > 0 }
+            id?.let { "$GITHUB_RELEASE_ASSET_API_PREFIX$it" }
+        }
     }
 }
 
@@ -195,6 +222,7 @@ private data class GitHubLatestReleaseResponse(
 )
 
 private data class GitHubReleaseAsset(
+    @Json(name = "id") val id: Long? = null,
     @Json(name = "name") val name: String? = null,
     @Json(name = "browser_download_url") val browserDownloadUrl: String? = null,
     @Json(name = "content_type") val contentType: String? = null,

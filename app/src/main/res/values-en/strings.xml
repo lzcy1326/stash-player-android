@@ -412,6 +412,8 @@
     <string name="settings_support_update_target">New version %1$s</string>
     <string name="settings_support_update_install_action">Install update</string>
     <string name="settings_support_update_retry_action">Retry download</string>
+    <string name="settings_support_update_stalled">Download stalled. Check your connection and retry.</string>
+    <string name="settings_support_update_switching_source">Connecting to an alternate download…</string>
     <string name="settings_support_update_retry_message">Download failed. Try again.</string>
     <string name="settings_support_update_preparing">Preparing download…</string>
     <string name="settings_support_update_waiting_network">Waiting for a network connection</string>
@@ -435,6 +437,7 @@
     <string name="settings_support_update_install_started">Download complete. Opening the installer.</string>
     <string name="settings_support_update_install_permission_required">Allow APK installs for this app, then try again.</string>
     <string name="settings_support_update_changelog_action">Changes</string>
+    <string name="settings_support_update_details_action">View update</string>
     <string name="settings_support_update_changelog_title">Version %1$s changes</string>
     <string name="settings_support_update_changelog_empty">This release does not include visible changelist text.</string>
     <string name="settings_support_update_changelog_close">Close</string>

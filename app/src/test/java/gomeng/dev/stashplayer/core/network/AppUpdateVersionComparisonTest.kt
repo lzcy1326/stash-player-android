@@ -1,5 +1,11 @@
 package gomeng.dev.stashplayer.core.network
 
+import kotlinx.coroutines.runBlocking
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -39,6 +45,33 @@ class AppUpdateVersionComparisonTest {
         )
 
         assertEquals("1.13.2-lzcy1.0.0", release?.versionName)
+    }
+
+    @Test
+    fun alternateDownloadUsesTheExactPhoneAssetFromTheOriginalRelease() = runBlocking {
+        val name = "StashPlayer-Mobile-1.14.3-lzcy1.6.3.apk"
+        val tag = "phone-v1.14.3-lzcy1.6.3"
+        val url = "$STASH_ANDROID_RELEASES_URL/download/$tag/$name"
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            assertEquals("/repos/lzcy1326/stash-player-android/releases/tags/$tag", chain.request().url.encodedPath)
+            assertEquals("application/vnd.github+json", chain.request().header("Accept"))
+            Response.Builder()
+                .request(chain.request())
+                .protocol(Protocol.HTTP_1_1)
+                .code(200)
+                .message("OK")
+                .body(
+                    """{"assets":[
+                        {"id":1,"name":"$name","browser_download_url":"$url.other"},
+                        {"id":2,"name":"$name","browser_download_url":"$url"}
+                    ]}""".toResponseBody("application/json".toMediaType()),
+                )
+                .build()
+        }.build()
+        val checker = AppUpdateChecker(client)
+
+        assertEquals("${GITHUB_RELEASE_ASSET_API_PREFIX}2", checker.fetchAlternateDownloadUrl(AppUpdateApkAsset(name, url)))
+        assertEquals(null, checker.fetchAlternateDownloadUrl(AppUpdateApkAsset("other.apk", url)))
     }
 
     @Test

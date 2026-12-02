@@ -38,6 +38,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import gomeng.dev.stashplayer.R
+import gomeng.dev.stashplayer.core.debug.StashDebugLogBuffer
 import gomeng.dev.stashplayer.core.network.AppUpdateChecker
 import gomeng.dev.stashplayer.core.network.AppUpdateInstaller
 import gomeng.dev.stashplayer.core.network.AppUpdateNotice
@@ -50,6 +51,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.floor
+
+private const val UPDATE_STALL_TIMEOUT_MS = 15_000L
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -67,6 +70,9 @@ internal fun PhoneUpdateCard(
     var loaded by remember { mutableStateOf(false) }
     var checking by remember { mutableStateOf(false) }
     var starting by remember { mutableStateOf(false) }
+    var stalled by remember { mutableStateOf(false) }
+    var switchingSource by remember { mutableStateOf(false) }
+    var fallbackAttemptedFor by remember { mutableStateOf<Long?>(null) }
     var refresh by remember { mutableIntStateOf(0) }
     var status by remember { mutableStateOf<Int?>(null) }
     var notes by remember { mutableStateOf<AppUpdateNotice?>(null) }
@@ -74,6 +80,7 @@ internal fun PhoneUpdateCard(
     LaunchedEffect(installer, currentVersion, refresh) {
         var previous: UpdateDownload? = null
         var sampledAt = SystemClock.elapsedRealtime()
+        var lastProgressAt = sampledAt
         do {
             val next = try {
                 withContext(Dispatchers.IO) { installer.current(currentVersion) }
@@ -85,6 +92,8 @@ internal fun PhoneUpdateCard(
             }
             val now = SystemClock.elapsedRealtime()
             val last = previous
+            if (next?.id != last?.id || next?.downloadedBytes != last?.downloadedBytes) lastProgressAt = now
+            stalled = next != null && now - lastProgressAt >= UPDATE_STALL_TIMEOUT_MS
             speed = if (next?.phase == UpdateDownloadPhase.Downloading &&
                 last?.phase == UpdateDownloadPhase.Downloading && next.id == last.id &&
                 next.downloadedBytes >= last.downloadedBytes
@@ -107,11 +116,46 @@ internal fun PhoneUpdateCard(
     val phase = activeTask?.phase
     val active = phase == UpdateDownloadPhase.Downloading || phase == UpdateDownloadPhase.Pending ||
         phase == UpdateDownloadPhase.Waiting
+    val retryTask = activeTask?.takeIf { phase == UpdateDownloadPhase.Failed || (active && stalled) }
+    val fallbackTask = retryTask?.takeIf {
+        !it.usingGitHubApi && (it.phase == UpdateDownloadPhase.Failed || it.downloadedBytes <= 0)
+    }
+    val fallbackAsset = matchingNotice?.apkAsset
+    LaunchedEffect(fallbackTask?.id, fallbackAsset) {
+        if (fallbackTask == null || fallbackAsset == null || fallbackAttemptedFor == fallbackTask.id || starting) {
+            return@LaunchedEffect
+        }
+        fallbackAttemptedFor = fallbackTask.id
+        switchingSource = true
+        try {
+            val url = checker.fetchAlternateDownloadUrl(fallbackAsset) ?: return@LaunchedEffect
+            val next = withContext(Dispatchers.IO) {
+                installer.enqueue(
+                    currentVersion,
+                    fallbackTask.version,
+                    fallbackAsset.copy(downloadUrl = url),
+                    replaceStalled = fallbackTask,
+                )
+            }
+            if (next.id != fallbackTask.id) {
+                stalled = false
+                task = next
+                refresh++
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            StashDebugLogBuffer.record("Update", "Could not switch the APK download source", error)
+        } finally {
+            switchingSource = false
+        }
+    }
+
     val button = when {
         phase == UpdateDownloadPhase.Complete -> R.string.settings_support_update_install_action
-        phase == UpdateDownloadPhase.Failed -> R.string.settings_support_update_retry_action
         starting -> R.string.settings_support_update_preparing
         checking -> R.string.settings_support_update_checking
+        retryTask != null -> R.string.settings_support_update_retry_action
         notice?.apkAsset != null -> R.string.settings_support_update_download_button
         notice != null -> R.string.settings_support_update_open_action
         else -> R.string.settings_support_update_check_button
@@ -139,6 +183,8 @@ internal fun PhoneUpdateCard(
                 }
             }
             val message = when {
+                switchingSource -> R.string.settings_support_update_switching_source
+                active && stalled -> R.string.settings_support_update_stalled
                 phase == UpdateDownloadPhase.Waiting -> R.string.settings_support_update_waiting_network
                 phase == UpdateDownloadPhase.Failed -> R.string.settings_support_update_retry_message
                 phase == UpdateDownloadPhase.Complete -> status ?: R.string.settings_support_update_downloaded
@@ -147,8 +193,9 @@ internal fun PhoneUpdateCard(
             message?.let { Text(stringResource(it), style = MaterialTheme.typography.bodySmall) }
             if (activeTask != null && active) {
                 DownloadProgress(activeTask, speed)
-            } else {
-                Button(enabled = loaded && !checking && !starting, onClick = {
+            }
+            if (!active || retryTask != null) {
+                Button(enabled = loaded && !checking && !starting && !switchingSource, onClick = {
                     status = null
                     if (phase == UpdateDownloadPhase.Complete) {
                         runCatching {
@@ -162,10 +209,10 @@ internal fun PhoneUpdateCard(
                             status = R.string.settings_support_update_install_failed
                             refresh++
                         }
-                    } else if (notice != null && notice.apkAsset == null && phase != UpdateDownloadPhase.Failed) {
+                    } else if (notice != null && notice.apkAsset == null && retryTask == null) {
                         openSupportUrl(context, notice.releaseUrl)
                     } else {
-                        val shouldDownload = notice?.apkAsset != null || phase == UpdateDownloadPhase.Failed
+                        val shouldDownload = notice?.apkAsset != null || retryTask != null
                         starting = shouldDownload
                         checking = !shouldDownload
                         scope.launch {
@@ -176,8 +223,9 @@ internal fun PhoneUpdateCard(
                                 val asset = release?.apkAsset
                                 if (shouldDownload && release != null && asset != null) {
                                     task = withContext(Dispatchers.IO) {
-                                        installer.enqueue(currentVersion, release.latestVersionName, asset)
+                                        installer.enqueue(currentVersion, release.latestVersionName, asset, replaceStalled = retryTask)
                                     }
+                                    stalled = false
                                     refresh++
                                 } else if (release == null) {
                                     status = R.string.settings_support_update_up_to_date

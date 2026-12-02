@@ -4,6 +4,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import gomeng.dev.stashplayer.R
 import gomeng.dev.stashplayer.feature.settings.PhoneUpdateCard
 import java.io.DataInputStream
 import org.junit.Rule
@@ -64,6 +66,7 @@ class AppUpdateDownloadDeviceTest {
                 assertEquals(archive.length(), inProgress.totalBytes)
                 assertTrue(inProgress.downloadedBytes < inProgress.totalBytes)
                 assertEquals(task.id, reopened.enqueue(previousVersion, targetVersion, asset).id)
+                assertEquals(task.id, reopened.enqueue(previousVersion, targetVersion, asset, replaceStalled = task).id)
 
                 val showCard = mutableStateOf(true)
                 val progress = SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)
@@ -75,6 +78,8 @@ class AppUpdateDownloadDeviceTest {
                 compose.waitUntil(5_000) { compose.onAllNodes(progress).fetchSemanticsNodes().isEmpty() }
                 compose.runOnIdle { showCard.value = true }
                 compose.waitUntil(5_000) { compose.onAllNodes(progress).fetchSemanticsNodes().isNotEmpty() }
+                val retryLabel = context.getString(R.string.settings_support_update_retry_action)
+                compose.waitUntil(20_000) { compose.onAllNodesWithText(retryLabel).fetchSemanticsNodes().isNotEmpty() }
 
                 continueDownload.countDown()
                 val complete = awaitDownload(AppUpdateInstaller(context), previousVersion) {

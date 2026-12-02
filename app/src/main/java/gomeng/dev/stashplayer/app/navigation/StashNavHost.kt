@@ -6,7 +6,6 @@ import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
 import android.net.Uri
 import gomeng.dev.stashplayer.core.ui.components.ScenePreviewHost
-import gomeng.dev.stashplayer.core.ui.components.openSupportUrl
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.PlaylistPlay
 import androidx.compose.material.icons.outlined.Home
@@ -16,15 +15,12 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material.icons.outlined.PersonOutline
 import androidx.compose.material.icons.outlined.Videocam
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.MaterialTheme
@@ -40,7 +36,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -236,7 +231,6 @@ fun StashNavHost(
     var playerPlaybackSpeed by remember { mutableFloatStateOf(1f) }
     var refreshedPasswordSessionKey by remember { mutableStateOf<String?>(null) }
     var availableUpdateNotice by remember { mutableStateOf<AppUpdateNotice?>(null) }
-    var updateChangelogNotice by remember { mutableStateOf<AppUpdateNotice?>(null) }
     var activeGalleryPhotoViewer by remember { mutableStateOf<ActiveGalleryPhotoViewer?>(null) }
     val navigationChromePolicy = stashNavigationChromeVisualPolicy()
     val activeUiScale = if (isPlayerRoute(currentRoute)) StashUiScale.Default else uiScale
@@ -311,11 +305,13 @@ fun StashNavHost(
                             R.string.settings_support_update_available_snackbar,
                             notice.latestVersionName,
                         ),
-                        actionLabel = context.getString(R.string.settings_support_update_changelog_action),
+                        actionLabel = context.getString(R.string.settings_support_update_details_action),
                         withDismissAction = true,
                     )
                     if (result == SnackbarResult.ActionPerformed) {
-                        updateChangelogNotice = notice
+                        navController.navigate(SettingsDestinations.Support) {
+                            launchSingleTop = true
+                        }
                     }
                 }
             }
@@ -488,17 +484,7 @@ fun StashNavHost(
     }
 
     StashUiScaleProvider(uiScale = activeUiScale) {
-        updateChangelogNotice?.let { notice ->
-            AppUpdateChangelogDialog(
-                notice = notice,
-                onOpenRelease = {
-                    updateChangelogNotice = null
-                    openExternalUrl(context, notice.releaseUrl)
-                },
-                onDismiss = { updateChangelogNotice = null },
-            )
-        }
-        ScenePreviewHost(navBackStackEntry, runtimeProfile, activeGalleryPhotoViewer == null && updateChangelogNotice == null) {
+        ScenePreviewHost(navBackStackEntry, runtimeProfile, activeGalleryPhotoViewer == null) {
             Scaffold(
                 snackbarHost = { SnackbarHost(snackbarHostState) },
                 bottomBar = {
@@ -857,42 +843,6 @@ fun StashNavHost(
 }
 
 @Composable
-private fun AppUpdateChangelogDialog(
-    notice: AppUpdateNotice,
-    onOpenRelease: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(
-                stringResource(
-                    R.string.settings_support_update_changelog_title,
-                    notice.latestVersionName,
-                ),
-            )
-        },
-        text = {
-            Text(
-                text = notice.changelog?.takeIf { it.isNotBlank() }
-                    ?: stringResource(R.string.settings_support_update_changelog_empty),
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-            )
-        },
-        confirmButton = {
-            TextButton(onClick = onOpenRelease) {
-                Text(stringResource(R.string.settings_support_update_open_action))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.settings_support_update_changelog_close))
-            }
-        },
-    )
-}
-
-@Composable
 private fun AppOrientationEffect(
     activity: Activity?,
     request: AppOrientationRequest,
@@ -921,12 +871,6 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.findActivity()
     else -> null
-}
-
-private fun openExternalUrl(context: Context, url: String) {
-    if (openSupportUrl(context, url) != null) {
-        StashDebugLogBuffer.record("Navigation", "External URL open failed")
-    }
 }
 
 private fun currentAppVersionName(context: Context): String {

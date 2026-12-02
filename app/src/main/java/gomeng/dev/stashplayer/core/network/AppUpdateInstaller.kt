@@ -19,6 +19,7 @@ internal data class UpdateDownload(
     val phase: UpdateDownloadPhase,
     val downloadedBytes: Long = 0,
     val totalBytes: Long = -1,
+    val usingGitHubApi: Boolean = false,
 )
 
 internal class AppUpdateInstaller(context: Context) {
@@ -34,8 +35,11 @@ internal class AppUpdateInstaller(context: Context) {
             prefs.edit().clear().commit()
             return@synchronized null
         }
+        val usingGitHubApi = prefs.getBoolean("usingGitHubApi", false)
         manager.query(DownloadManager.Query().setFilterById(id)).use { cursor ->
-            if (!cursor.moveToFirst()) return@synchronized UpdateDownload(id, version, UpdateDownloadPhase.Failed)
+            if (!cursor.moveToFirst()) {
+                return@synchronized UpdateDownload(id, version, UpdateDownloadPhase.Failed, usingGitHubApi = usingGitHubApi)
+            }
             fun column(name: String) = cursor.getColumnIndexOrThrow(name)
             val phase = when (cursor.getInt(column(DownloadManager.COLUMN_STATUS))) {
                 DownloadManager.STATUS_PENDING -> UpdateDownloadPhase.Pending
@@ -52,31 +56,51 @@ internal class AppUpdateInstaller(context: Context) {
                 id, version, phase,
                 cursor.getLong(column(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)),
                 cursor.getLong(column(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)),
+                usingGitHubApi,
             )
         }
     }
 
-    fun enqueue(currentVersion: String, version: String, asset: AppUpdateApkAsset): UpdateDownload =
+    fun enqueue(
+        currentVersion: String,
+        version: String,
+        asset: AppUpdateApkAsset,
+        replaceStalled: UpdateDownload? = null,
+    ): UpdateDownload =
         synchronized(lock) {
             require(isAppUpdateAvailable(currentVersion, version))
             val previous = current(currentVersion)
-            if (previous != null && previous.phase != UpdateDownloadPhase.Failed) return@synchronized previous
+            if (previous != null) {
+                if (replaceStalled != null && replaceStalled.id != previous.id) return@synchronized previous
+                if (previous.phase == UpdateDownloadPhase.Complete) return@synchronized previous
+                if (previous.phase != UpdateDownloadPhase.Failed &&
+                    (replaceStalled == null || previous.downloadedBytes != replaceStalled.downloadedBytes)
+                ) return@synchronized previous
+            }
             val directory = requireNotNull(app.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS))
             val updates = File(directory, "updates")
             check(updates.isDirectory || updates.mkdirs())
             val path = "updates/${UUID.randomUUID()}.apk"
+            val usingGitHubApi = asset.downloadUrl.startsWith(GITHUB_RELEASE_ASSET_API_PREFIX)
             val request = DownloadManager.Request(Uri.parse(asset.downloadUrl))
                 .setDestinationInExternalFilesDir(app, Environment.DIRECTORY_DOWNLOADS, path)
                 .setTitle(asset.name)
                 .setMimeType(APK_MIME_TYPE)
                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
+            if (usingGitHubApi) request.addRequestHeader("Accept", "application/octet-stream")
             val id = manager.enqueue(request)
-            if (!prefs.edit().putLong("id", id).putString("version", version).putString("path", path).commit()) {
+            if (!prefs.edit()
+                    .putLong("id", id)
+                    .putString("version", version)
+                    .putString("path", path)
+                    .putBoolean("usingGitHubApi", usingGitHubApi)
+                    .commit()
+            ) {
                 manager.remove(id)
                 error("Could not save the update task")
             }
             if (previous != null) runCatching { manager.remove(previous.id) }
-            UpdateDownload(id, version, UpdateDownloadPhase.Pending)
+            UpdateDownload(id, version, UpdateDownloadPhase.Pending, usingGitHubApi = usingGitHubApi)
         }
 
     private fun expectedArchive(version: String): Boolean {
