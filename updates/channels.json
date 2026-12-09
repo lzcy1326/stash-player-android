@@ -1,10 +1,10 @@
 {
   "phone": {
-    "versionName": "1.14.3-lzcy1.6.4",
-    "versionCode": 64010604,
-    "apkUrl": "https://github.com/lzcy1326/stash-player-android/releases/download/phone-v1.14.3-lzcy1.6.4/StashPlayer-Mobile-1.14.3-lzcy1.6.4.apk",
-    "releaseUrl": "https://github.com/lzcy1326/stash-player-android/releases/tag/phone-v1.14.3-lzcy1.6.4",
-    "notes": "首页更新横幅直达设置更新页。原下载入口失败或无数据时尝试 GitHub 官方备用入口，下载停滞后可重试。"
+    "versionName": "1.15.0-lzcy1.6.4",
+    "versionCode": 65010604,
+    "apkUrl": "https://github.com/lzcy1326/stash-player-android/releases/download/phone-v1.15.0-lzcy1.6.4/StashPlayer-Mobile-1.15.0-lzcy1.6.4.apk",
+    "releaseUrl": "https://github.com/lzcy1326/stash-player-android/releases/tag/phone-v1.15.0-lzcy1.6.4",
+    "notes": "同步上游 v1.15.0，新增「跳过片头」时长设置并收入播放器「播放设置」面板，弹窗打开时暂停控制条自动隐藏。"
   },
   "tv": {
     "versionName": "1.14.1-lzcy1.6.0",
