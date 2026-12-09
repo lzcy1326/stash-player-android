@@ -48,9 +48,11 @@ fun PlayerPlaybackOptionsSheet(
     playbackSpeed: Float,
     aspectRatioMode: AspectRatioMode,
     playbackOrientationMode: PlaybackOrientationMode,
+    introSkipSeconds: Int,
     canShuffleQueue: Boolean,
     shuffleEnabled: Boolean,
     onDismiss: () -> Unit,
+    onOpenIntroSkip: () -> Unit,
     onSelectStreamSource: (Int) -> Unit,
     onSelectStreamPreference: (String) -> Unit,
     onSelectPlaybackSpeed: (Float) -> Unit,
@@ -106,6 +108,13 @@ fun PlayerPlaybackOptionsSheet(
                                 StashActionPill(label = stashString(label), selected = playbackOrientationMode == mode, onClick = { onSelectPlaybackOrientationMode(mode) })
                             }
                         }
+                        StashSheetOptionRow(
+                            title = stashString(R.string.player_intro_skip_title),
+                            trailingLabel = stashString(R.string.player_intro_skip_badge, introSkipSeconds),
+                            selected = introSkipSeconds > 0,
+                            contentDescription = stashString(R.string.player_intro_skip_button, introSkipSeconds),
+                            onClick = onOpenIntroSkip,
+                        )
                         Text(stashString(R.string.player_stream_section), style = MaterialTheme.typography.titleMedium)
                         streamPreferenceOptions.forEach { option ->
                             StashSheetOptionRow(
