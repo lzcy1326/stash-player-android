@@ -235,12 +235,24 @@ private fun StashTvApp(demoProfile: StashServerProfile?, backgroundEpoch: Int) {
                     R.string.tv_server to { show(TvPrivacyPage.Server) },
                     R.string.tv_playback_settings to { show(TvPrivacyPage.Playback) },
                     R.string.tv_privacy to { show(TvPrivacyPage.Privacy) },
+                    R.string.tv_check_update to { show(TvPrivacyPage.Update) },
                 ),
             )
             page == TvPrivacyPage.Playback -> TvPlaybackSettings(
                 repository = repository,
                 onBack = { show(TvPrivacyPage.Settings) },
             )
+            page == TvPrivacyPage.Update -> {
+                val currentVersionName = remember(context) {
+                    runCatching {
+                        context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
+                    }.getOrDefault("")
+                }
+                TvUpdateScreen(
+                    currentVersion = currentVersionName,
+                    onBack = { show(TvPrivacyPage.Settings) },
+                )
+            }
             page == TvPrivacyPage.Privacy -> TvPrivacySettings(
                 enabled = enabled,
                 onToggle = { show(if (enabled) TvPrivacyPage.Disable else TvPrivacyPage.Create) },

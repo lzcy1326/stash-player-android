@@ -90,4 +90,5 @@
     <string name="tv_sort_plays">Play count</string>
     <string name="tv_sort_random">Random</string>
     <string name="tv_detail_mutation_failed">Could not save change. Try again.</string>
+    <string name="tv_update_allow_install">Allow app installs</string>
 </resources>

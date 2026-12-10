@@ -40,6 +40,7 @@ data class AppUpdateNotice(
 class AppUpdateChecker(
     private val client: OkHttpClient = OkHttpClient(),
     private val latestReleaseApiUrl: String = STASH_ANDROID_LATEST_RELEASE_API_URL,
+    private val channel: String = "phone",
 ) {
     suspend fun fetchLatestRelease(): AppUpdateRelease = withContext(Dispatchers.IO) {
         val request = Request.Builder()
@@ -51,7 +52,7 @@ class AppUpdateChecker(
             if (!response.isSuccessful) {
                 throw IllegalStateException("Latest release request failed: HTTP ${response.code}")
             }
-            parseChannelUpdate(response.body?.string().orEmpty(), "phone")
+            parseChannelUpdate(response.body?.string().orEmpty(), channel)
                 ?: throw IllegalStateException("Latest release response is missing version data")
         }
     }
@@ -189,7 +190,7 @@ private data class LzcyForkVersion(
 }
 
 private val lzcyForkVersionPattern = Regex(
-    pattern = """-lzcy(\d+)\.(\d+)\.(\d+)(?:-debug)?$""",
+    pattern = """-lzcy(\d+)\.(\d+)\.(\d+)(?:-(?:debug|tv-mvp))?$""",
     option = RegexOption.IGNORE_CASE,
 )
 

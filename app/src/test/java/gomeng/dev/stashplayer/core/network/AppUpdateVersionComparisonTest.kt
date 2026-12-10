@@ -95,6 +95,13 @@ class AppUpdateVersionComparisonTest {
         assertEquals("1.13.3-lzcy1.6.0", parseChannelUpdate(manifest, "phone")?.versionName)
         assertEquals("1.13.3-lzcy1.7.0", parseChannelUpdate(manifest, "tv")?.versionName)
         assertEquals(null, parseChannelUpdate(manifest.replace("StashPlayer-Mobile-", "StashPlayer-TV-"), "phone"))
+        assertEquals(null, parseChannelUpdate(manifest.replace("StashPlayer-TV-", "StashPlayer-Mobile-"), "tv"))
         assertEquals(null, parseChannelUpdate("{}", "phone"))
+    }
+
+    @Test
+    fun tvMvpSuffixDoesNotHideForkUpdate() {
+        assertTrue(isAppUpdateAvailable("1.14.1-lzcy1.6.0-tv-mvp", "1.15.0-lzcy1.6.0"))
+        assertFalse(isAppUpdateAvailable("1.15.0-lzcy1.6.0-tv-mvp", "1.15.0-lzcy1.6.0"))
     }
 }

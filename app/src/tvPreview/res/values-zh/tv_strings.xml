@@ -90,4 +90,5 @@
     <string name="tv_sort_plays">播放最多</string>
     <string name="tv_sort_random">随机排序</string>
     <string name="tv_detail_mutation_failed">保存失败，请稍后重试。</string>
+    <string name="tv_update_allow_install">允许安装未知来源</string>
 </resources>
