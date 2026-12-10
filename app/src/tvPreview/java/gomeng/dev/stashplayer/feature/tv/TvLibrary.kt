@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -191,7 +192,22 @@ internal fun TvLibrary(
             playing = false
         }
         if (playing) {
-            TvPlayer(client, profile, video, onClose = ::closeVideo)
+            val nextScene = scenes.indexOfFirst { it.id == video.id }
+                .takeIf { it >= 0 }
+                ?.let { scenes.getOrNull(it + 1) }
+            key(video.id) {
+                TvPlayer(
+                    client = client,
+                    profile = profile,
+                    scene = video,
+                    nextScene = nextScene,
+                    onSwitchScene = { next ->
+                        selected = next
+                        playing = true
+                    },
+                    onClose = ::closeVideo,
+                )
+            }
         } else {
             TvSceneDetail(
                 client = client,

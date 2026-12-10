@@ -69,4 +69,16 @@
     <string name="tv_stream_unavailable">无法加载此影片的播放流。</string>
     <string name="tv_progress_not_saved">未能保存观看进度。</string>
     <string name="tv_switch_stream">切换播放源</string>
+    <string name="tv_speed_button">倍速 %1$s</string>
+    <string name="tv_aspect_fit">画面：适应</string>
+    <string name="tv_aspect_stretch">画面：拉伸</string>
+    <string name="tv_aspect_crop">画面：裁切</string>
+    <string name="tv_resume_enabled_on">继续播放：已开启</string>
+    <string name="tv_resume_enabled_off">继续播放：已关闭</string>
+    <string name="tv_intro_skip_value">跳过片头：%1$d 秒（0 秒为关闭，续播位置优先）</string>
+    <string name="tv_intro_skip_reset">归零</string>
+    <string name="tv_playback_end_label">播完后：%1$s</string>
+    <string name="tv_playback_end_stop">停止</string>
+    <string name="tv_playback_end_repeat">单集循环</string>
+    <string name="tv_playback_end_next">自动连播</string>
 </resources>

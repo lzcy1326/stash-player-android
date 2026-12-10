@@ -19,7 +19,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -50,14 +52,18 @@ import gomeng.dev.stashplayer.core.network.GraphQlStashStreamResolver
 import gomeng.dev.stashplayer.core.network.ResolvedStashStreamCandidate
 import gomeng.dev.stashplayer.core.network.StashGraphQlClient
 import gomeng.dev.stashplayer.core.network.StashServerProfile
+import gomeng.dev.stashplayer.core.network.StashSettingsRepository
 import gomeng.dev.stashplayer.core.network.StashStream
+import gomeng.dev.stashplayer.core.network.buildSimilarScenesRepository
 import gomeng.dev.stashplayer.core.network.findStashSpriteAtTime
 import gomeng.dev.stashplayer.core.player.AspectRatioMode
+import gomeng.dev.stashplayer.core.player.PlaybackEndAction
 import gomeng.dev.stashplayer.core.player.StashPlayerController
 import gomeng.dev.stashplayer.core.player.formatPlayerPosition
 import gomeng.dev.stashplayer.core.player.TV_HOLD_THRESHOLD_MS
 import gomeng.dev.stashplayer.core.player.TV_REPEAT_WINDOW_MS
 import gomeng.dev.stashplayer.core.player.nextTvScrubTarget
+import gomeng.dev.stashplayer.core.player.resolvePlayerOpeningPositionMs
 import gomeng.dev.stashplayer.core.player.resolvePlayerResumeActivitySavePayload
 import gomeng.dev.stashplayer.core.player.resolvePlayerResumeStartPositionMs
 import gomeng.dev.stashplayer.core.player.tvSeekStepMs
@@ -70,16 +76,36 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import okhttp3.OkHttpClient
 
+private val TV_PLAYBACK_SPEEDS = listOf(1f, 1.25f, 1.5f, 2f, 0.5f)
+
+private fun formatTvPlaybackSpeed(speed: Float): String = when (speed) {
+    0.5f -> "0.5x"
+    1f -> "1x"
+    1.25f -> "1.25x"
+    1.5f -> "1.5x"
+    2f -> "2x"
+    else -> "${speed}x"
+}
+
 @Composable
 internal fun TvPlayer(
     client: StashGraphQlClient,
     profile: StashServerProfile,
     scene: SceneCardModel,
+    nextScene: SceneCardModel? = null,
+    onSwitchScene: ((SceneCardModel) -> Unit)? = null,
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val settingsRepository = remember(context) { StashSettingsRepository(context.applicationContext) }
+    val similarScenesRepository = remember(client, profile) { buildSimilarScenesRepository(client, profile) }
+    val resumePlaybackEnabled by settingsRepository.resumePlaybackEnabled.collectAsState(initial = null)
+    val introSkipSeconds by settingsRepository.introSkipSeconds.collectAsState(initial = null)
+    val playbackEndAction by settingsRepository.playbackEndAction.collectAsState(
+        initial = StashSettingsRepository.DEFAULT_PLAYBACK_END_ACTION,
+    )
     val controller = remember(scene.id) { StashPlayerController(context) }
     val player = controller.player
     val scope = rememberCoroutineScope()
@@ -92,11 +118,16 @@ internal fun TvPlayer(
     var loadFailed by remember { mutableStateOf(false) }
     var playbackError by remember { mutableStateOf<String?>(null) }
     var request by remember { mutableIntStateOf(0) }
+    var resolvedRequest by remember(scene.id) { mutableIntStateOf(-1) }
     var position by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
     var playRequested by remember { mutableStateOf(false) }
     var ready by remember { mutableStateOf(false) }
     var loadedOnce by remember { mutableStateOf(false) }
+    var playbackEnded by remember(scene.id) { mutableStateOf(false) }
+    var endedHandled by remember(scene.id) { mutableStateOf(false) }
+    var playbackSpeed by remember { mutableFloatStateOf(1f) }
+    var aspectRatioMode by remember { mutableStateOf(AspectRatioMode.Fit) }
     var showHint by remember { mutableStateOf(true) }
     var closing by remember { mutableStateOf(false) }
     var savedPosition by remember { mutableLongStateOf(-1L) }
@@ -153,6 +184,7 @@ internal fun TvPlayer(
         ready = false
         candidate = source
         position = startMs
+        controller.setPlaybackSpeed(playbackSpeed)
         controller.prepare(
             uri = source?.uri ?: media.uri,
             title = media.title,
@@ -213,12 +245,32 @@ internal fun TvPlayer(
         prepare(media, next, player.currentPosition.coerceAtLeast(0L), autoplay = playbackError != null || playRequested)
     }
 
-    LaunchedEffect(request) {
+    fun cyclePlaybackSpeed() {
+        val next = TV_PLAYBACK_SPEEDS[(TV_PLAYBACK_SPEEDS.indexOf(playbackSpeed) + 1) % TV_PLAYBACK_SPEEDS.size]
+        playbackSpeed = next
+        controller.setPlaybackSpeed(next)
+    }
+
+    LaunchedEffect(request, resumePlaybackEnabled, introSkipSeconds) {
+        val resumeEnabled = resumePlaybackEnabled ?: return@LaunchedEffect
+        val skipSeconds = introSkipSeconds ?: return@LaunchedEffect
+        if (resolvedRequest == request) return@LaunchedEffect
+        resolvedRequest = request
         loadFailed = false
         try {
             val media = GraphQlStashStreamResolver(client, profile).resolve(scene.id)
             stream = media
-            prepare(media, null, resolvePlayerResumeStartPositionMs(media.startPositionMs, media.durationSeconds))
+            val resumeMs = resolvePlayerResumeStartPositionMs(
+                startPositionMs = media.startPositionMs,
+                durationSeconds = media.durationSeconds,
+                resumeEnabled = resumeEnabled,
+            )
+            val startMs = resolvePlayerOpeningPositionMs(
+                resumePositionMs = resumeMs,
+                introSkipSeconds = skipSeconds,
+                durationSeconds = media.durationSeconds,
+            )
+            prepare(media, null, startMs)
         } catch (failure: CancellationException) {
             throw failure
         } catch (_: Exception) {
@@ -230,6 +282,8 @@ internal fun TvPlayer(
             override fun onPlaybackStateChanged(playbackState: Int) {
                 ready = playbackState == Player.STATE_READY || playbackState == Player.STATE_ENDED
                 if (ready) loadedOnce = true
+                playbackEnded = playbackState == Player.STATE_ENDED
+                if (playbackState != Player.STATE_ENDED) endedHandled = false
             }
 
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
@@ -269,8 +323,40 @@ internal fun TvPlayer(
             showHint = false
         }
     }
-
     val hasError = loadFailed || playbackError != null
+    LaunchedEffect(playbackEnded, playbackEndAction, closing, hasError) {
+        if (!playbackEnded || endedHandled || closing || hasError) return@LaunchedEffect
+        endedHandled = true
+        when (playbackEndAction) {
+            PlaybackEndAction.Stop -> Unit
+            PlaybackEndAction.Repeat -> {
+                val restartMs = resolvePlayerOpeningPositionMs(0L, introSkipSeconds ?: 0, duration / 1000.0)
+                controller.seekTo(restartMs, resumePlayback = true)
+            }
+            PlaybackEndAction.PlayNext -> {
+                val switchScene = onSwitchScene ?: return@LaunchedEffect
+                val target = nextScene ?: similarScenesRepository.getSimilarScenes(scene.id, limit = 5)
+                    .getOrNull()
+                    ?.firstOrNull { it.sceneId != scene.id }
+                    ?.let { rec ->
+                        SceneCardModel(
+                            id = rec.sceneId,
+                            title = rec.scene.title,
+                            durationText = rec.scene.durationSeconds?.let { seconds ->
+                                formatPlayerPosition((seconds * 1000.0).toLong())
+                            }.orEmpty(),
+                            studio = "",
+                            progress = 0f,
+                            thumbnailUrl = rec.scene.thumbnailUrl?.let(profile::authenticatedUrl),
+                        )
+                    }
+                if (target != null) {
+                    saveProgress { switchScene(target) }
+                }
+            }
+        }
+    }
+
     val showControls = (controlsVisible && !scrubbing) || hasError
     LaunchedEffect(showControls, hasError) {
         if (showControls) controlsFocus.requestFocus() else surfaceFocus.requestFocus()
@@ -362,7 +448,7 @@ internal fun TvPlayer(
             action != null
         },
     ) {
-        PlayerSurface(controller, AspectRatioMode.Fit, Modifier.fillMaxSize())
+        PlayerSurface(controller, aspectRatioMode, Modifier.fillMaxSize())
         if (!showControls) {
             Box(Modifier.fillMaxSize().focusRequester(surfaceFocus).focusable())
             if (loadedOnce && showHint) {
@@ -417,6 +503,20 @@ internal fun TvPlayer(
                     )
                     TvButton(stringResource(R.string.tv_rewind), { seek(-10_000) })
                     TvButton(stringResource(R.string.tv_forward), { seek(10_000) })
+                    TvButton(
+                        stringResource(R.string.tv_speed_button, formatTvPlaybackSpeed(playbackSpeed)),
+                        ::cyclePlaybackSpeed,
+                    )
+                    TvButton(
+                        stringResource(
+                            when (aspectRatioMode) {
+                                AspectRatioMode.Fit -> R.string.tv_aspect_fit
+                                AspectRatioMode.Stretch -> R.string.tv_aspect_stretch
+                                AspectRatioMode.Crop -> R.string.tv_aspect_crop
+                            },
+                        ),
+                        { aspectRatioMode = aspectRatioMode.next() },
+                    )
                     if (sources.size > 1) {
                         TvButton(stringResource(R.string.tv_switch_stream), ::switchStream)
                     }

@@ -69,4 +69,16 @@
     <string name="tv_stream_unavailable">Could not load this video stream.</string>
     <string name="tv_progress_not_saved">Playback progress could not be saved.</string>
     <string name="tv_switch_stream">Switch stream</string>
+    <string name="tv_speed_button">Speed %1$s</string>
+    <string name="tv_aspect_fit">Aspect: Fit</string>
+    <string name="tv_aspect_stretch">Aspect: Stretch</string>
+    <string name="tv_aspect_crop">Aspect: Crop</string>
+    <string name="tv_resume_enabled_on">Resume playback: On</string>
+    <string name="tv_resume_enabled_off">Resume playback: Off</string>
+    <string name="tv_intro_skip_value">Skip intro: %1$d s (0 s turns off; resume takes priority)</string>
+    <string name="tv_intro_skip_reset">Reset</string>
+    <string name="tv_playback_end_label">On video end: %1$s</string>
+    <string name="tv_playback_end_stop">Stop</string>
+    <string name="tv_playback_end_repeat">Repeat</string>
+    <string name="tv_playback_end_next">Play next</string>
 </resources>

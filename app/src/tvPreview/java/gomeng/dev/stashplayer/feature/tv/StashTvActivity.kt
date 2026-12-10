@@ -140,7 +140,8 @@ private fun StashTvApp(demoProfile: StashServerProfile?, backgroundEpoch: Int) {
         when {
             locked -> activity.finish()
             page == TvPrivacyPage.Settings -> show(TvPrivacyPage.Home)
-            page == TvPrivacyPage.Privacy || page == TvPrivacyPage.Server -> show(TvPrivacyPage.Settings)
+            page == TvPrivacyPage.Privacy || page == TvPrivacyPage.Server ||
+                page == TvPrivacyPage.Playback || page == TvPrivacyPage.Update -> show(TvPrivacyPage.Settings)
             else -> {
                 pendingPin = ""
                 show(TvPrivacyPage.Privacy)
@@ -230,8 +231,15 @@ private fun StashTvApp(demoProfile: StashServerProfile?, backgroundEpoch: Int) {
             }
             page == TvPrivacyPage.Settings -> TvSettingsChoices(
                 R.string.tv_settings,
-                listOf(R.string.tv_server to { show(TvPrivacyPage.Server) },
-                    R.string.tv_privacy to { show(TvPrivacyPage.Privacy) }),
+                listOf(
+                    R.string.tv_server to { show(TvPrivacyPage.Server) },
+                    R.string.tv_playback_settings to { show(TvPrivacyPage.Playback) },
+                    R.string.tv_privacy to { show(TvPrivacyPage.Privacy) },
+                ),
+            )
+            page == TvPrivacyPage.Playback -> TvPlaybackSettings(
+                repository = repository,
+                onBack = { show(TvPrivacyPage.Settings) },
             )
             page == TvPrivacyPage.Privacy -> TvPrivacySettings(
                 enabled = enabled,
