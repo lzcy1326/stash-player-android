@@ -1,10 +1,13 @@
 package gomeng.dev.stashplayer.feature.tv
 
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,10 +16,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,18 +30,23 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import gomeng.dev.stashplayer.R
+import gomeng.dev.stashplayer.core.local.StashLocalLibraryRepository
 import gomeng.dev.stashplayer.core.model.SceneCardModel
 import gomeng.dev.stashplayer.core.network.StashGraphQlClient
 import gomeng.dev.stashplayer.core.network.StashScene
 import gomeng.dev.stashplayer.core.network.StashServerProfile
 import gomeng.dev.stashplayer.core.player.formatPlayerPosition
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import java.io.IOException
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun TvSceneDetail(
     client: StashGraphQlClient,
@@ -45,11 +55,37 @@ internal fun TvSceneDetail(
     onPlay: () -> Unit,
     onBack: () -> Unit,
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val localRepository = remember(context) { StashLocalLibraryRepository(context.applicationContext) }
+    val favoriteIds by localRepository.favoriteSceneIds.collectAsState(initial = emptySet())
+    val isFavorite = scene.id in favoriteIds
     val playFocus = remember { FocusRequester() }
     var detail by remember(scene.id) { mutableStateOf<StashScene?>(null) }
     var loading by remember(scene.id) { mutableStateOf(true) }
     var failed by remember(scene.id) { mutableStateOf(false) }
+    var mutating by remember(scene.id) { mutableStateOf(false) }
     var request by remember(scene.id) { mutableIntStateOf(0) }
+
+    fun updateRating(nextRating: Int?) {
+        if (mutating || loading || detail == null) return
+        mutating = true
+        scope.launch {
+            try {
+                if (client.updateSceneRating(scene.id, nextRating)) {
+                    detail = detail?.copy(rating100 = nextRating)
+                } else {
+                    Toast.makeText(context, R.string.tv_detail_mutation_failed, Toast.LENGTH_SHORT).show()
+                }
+            } catch (failure: CancellationException) {
+                throw failure
+            } catch (_: Exception) {
+                Toast.makeText(context, R.string.tv_detail_mutation_failed, Toast.LENGTH_SHORT).show()
+            } finally {
+                mutating = false
+            }
+        }
+    }
 
     LaunchedEffect(scene.id, request) {
         loading = true
@@ -118,8 +154,45 @@ internal fun TvSceneDetail(
             if (meta.isNotBlank()) {
                 Text(meta, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 TvButton(stringResource(R.string.tv_play), onPlay, Modifier.focusRequester(playFocus))
+                TvButton(
+                    stringResource(if (isFavorite) R.string.tv_unfavorite else R.string.tv_favorite),
+                    onClick = {
+                        if (!mutating) {
+                            mutating = true
+                            scope.launch {
+                                try {
+                                    localRepository.setFavorite(scene, !isFavorite)
+                                } catch (_: IOException) {
+                                    Toast.makeText(context, R.string.tv_detail_mutation_failed, Toast.LENGTH_SHORT).show()
+                                } finally {
+                                    mutating = false
+                                }
+                            }
+                        }
+                    },
+                    enabled = !mutating,
+                )
+                val currentRating = detail?.rating100
+                TvButton(
+                    stringResource(R.string.tv_rating_down),
+                    onClick = { updateRating(((currentRating ?: 0) - 10).coerceAtLeast(0)) },
+                    enabled = !mutating && !loading && detail != null,
+                )
+                TvButton(
+                    stringResource(R.string.tv_rating_up),
+                    onClick = { updateRating(((currentRating ?: 0) + 10).coerceAtMost(100)) },
+                    enabled = !mutating && !loading && detail != null,
+                )
+                TvButton(
+                    stringResource(R.string.tv_rating_clear),
+                    onClick = { updateRating(null) },
+                    enabled = !mutating && !loading && currentRating != null,
+                )
                 TvButton(stringResource(R.string.tv_back), onBack)
                 if (failed) TvButton(stringResource(R.string.tv_retry), { request++ })
             }

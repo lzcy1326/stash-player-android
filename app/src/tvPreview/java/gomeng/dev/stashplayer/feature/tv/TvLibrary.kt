@@ -60,14 +60,26 @@ import gomeng.dev.stashplayer.core.local.StashLocalLibraryRepository
 import gomeng.dev.stashplayer.core.model.SceneCardModel
 import gomeng.dev.stashplayer.core.model.StashPlaybackState
 import gomeng.dev.stashplayer.core.model.StashVideoFilterState
+import gomeng.dev.stashplayer.core.model.freshStashRandomServerSort
 import gomeng.dev.stashplayer.core.model.normalizeStashDiscoveryQuery
 import gomeng.dev.stashplayer.core.network.StashGraphQlClient
 import gomeng.dev.stashplayer.core.network.StashServerProfile
+import gomeng.dev.stashplayer.core.ui.components.ScenePreviewMedia
+import gomeng.dev.stashplayer.core.ui.components.ScenePreviewTurn
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
+import kotlin.random.Random
+
+private enum class TvLibrarySort(val serverSort: String, val labelRes: Int) {
+    Updated("updated_at", R.string.tv_sort_updated),
+    Date("date", R.string.tv_sort_date),
+    Rating("rating", R.string.tv_sort_rating),
+    PlayCount("play_count", R.string.tv_sort_plays),
+    Random("random", R.string.tv_sort_random),
+}
 
 @Composable
 internal fun TvLibrary(
@@ -103,6 +115,10 @@ internal fun TvLibrary(
     var draft by remember { mutableStateOf("") }
     var query by remember { mutableStateOf("") }
     var resumable by remember { mutableStateOf(false) }
+    var sortMode by remember(scope) { mutableStateOf(TvLibrarySort.Updated) }
+    var randomSortKey by remember(scope) { mutableStateOf<String?>(null) }
+    var favoritesOnly by remember(scope) { mutableStateOf(false) }
+    val favoriteScenes by repository.favoriteScenes.collectAsState(initial = emptyList())
     var scenes by remember(scope) { mutableStateOf(emptyList<SceneCardModel>()) }
     var total by remember(scope) { mutableIntStateOf(0) }
     var page by remember(scope) { mutableIntStateOf(1) }
@@ -113,17 +129,29 @@ internal fun TvLibrary(
     var playing by remember { mutableStateOf(false) }
     var focusScene by remember { mutableStateOf<String?>(null) }
     var highlightedScene by remember { mutableStateOf<String?>(null) }
+    var focusedSceneId by remember(scope) { mutableStateOf<String?>(null) }
+    var previewTurn by remember(scope) { mutableStateOf<ScenePreviewTurn?>(null) }
     var initialRelatedFocus by remember { mutableStateOf(true) }
 
-    fun loadFirstPage(newQuery: String, resumeOnly: Boolean) {
+    fun loadFirstPage(
+        newQuery: String,
+        resumeOnly: Boolean,
+        nextFavoritesOnly: Boolean = favoritesOnly,
+        nextSortMode: TvLibrarySort = sortMode,
+        nextRandomKey: String? = randomSortKey,
+    ) {
         query = newQuery
         resumable = resumeOnly
+        favoritesOnly = nextFavoritesOnly
+        sortMode = nextSortMode
+        randomSortKey = nextRandomKey
         scenes = emptyList()
         total = 0
         page = 1
         reload++
         focusScene = null
         highlightedScene = null
+        previewTurn = null
         busy = true
     }
 
@@ -145,15 +173,49 @@ internal fun TvLibrary(
         recordSearch(normalized)
     }
 
-    LaunchedEffect(scope, page, reload, pageSize) {
+    val effectiveFavorites = if (favoritesOnly && scope == null) favoriteScenes else null
+    LaunchedEffect(scope, page, reload, pageSize, effectiveFavorites) {
         busy = true
         failed = false
+        if (effectiveFavorites != null) {
+            val trimmed = query.trim()
+            val filtered = if (trimmed.isEmpty()) {
+                effectiveFavorites
+            } else {
+                effectiveFavorites.filter { scene ->
+                    scene.title.contains(trimmed, ignoreCase = true) ||
+                        scene.studio.contains(trimmed, ignoreCase = true) ||
+                        (scene.studioCode?.contains(trimmed, ignoreCase = true) == true)
+                }
+            }
+            val ordered = if (sortMode == TvLibrarySort.Random) {
+                val seed = randomSortKey?.substringAfter("random_", "")?.toIntOrNull() ?: 0
+                filtered.shuffled(Random(seed))
+            } else {
+                filtered
+            }
+            scenes = ordered
+            total = ordered.size
+            if (initialRelatedFocus) {
+                ordered.firstOrNull()?.let {
+                    focusScene = it.id
+                    initialRelatedFocus = false
+                }
+            }
+            busy = false
+            return@LaunchedEffect
+        }
         try {
+            val effectiveSort = when {
+                resumable -> "last_played_at"
+                sortMode == TvLibrarySort.Random -> randomSortKey ?: freshStashRandomServerSort("random", null)
+                else -> sortMode.serverSort
+            }
             val result = client.findSceneCardsPage(
                 perPage = pageSize,
                 page = page,
                 query = query.ifBlank { null },
-                sort = if (resumable) "last_played_at" else "updated_at",
+                sort = effectiveSort,
                 videoFilter = StashVideoFilterState(
                     playbackState = if (resumable) StashPlaybackState.Resumable else null,
                 ),
@@ -244,10 +306,25 @@ internal fun TvLibrary(
             topAnchored = true
         }
     }
+    LaunchedEffect(focusedSceneId, selected, showSearchHistory, scenes) {
+        previewTurn = null
+        if (selected != null || showSearchHistory) return@LaunchedEffect
+        val scene = scenes.firstOrNull { it.id == focusedSceneId } ?: return@LaunchedEffect
+        if (scene.previewWebpUrl.isNullOrBlank() && scene.previewVideoUrl.isNullOrBlank()) return@LaunchedEffect
+        delay(900)
+        val turn = ScenePreviewTurn(scene.id)
+        previewTurn = turn
+        try {
+            turn.finished.await()
+        } finally {
+            if (previewTurn === turn) previewTurn = null
+        }
+    }
+
     BackHandler(enabled = onExitScope != null) { onExitScope?.invoke() }
-    BackHandler(enabled = query.isNotBlank() || resumable) {
+    BackHandler(enabled = query.isNotBlank() || resumable || favoritesOnly) {
         draft = ""
-        loadFirstPage("", false)
+        loadFirstPage("", resumeOnly = false, nextFavoritesOnly = false)
     }
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer()
@@ -318,9 +395,34 @@ internal fun TvLibrary(
                     keyboard?.hide()
                     showSearchHistory = true
                 }, Modifier.focusRequester(historyButton))
+                TvButton(
+                    stringResource(if (favoritesOnly) R.string.tv_favorites_only_on else R.string.tv_favorites_only_off),
+                    {
+                        val nextFavorites = !favoritesOnly
+                        loadFirstPage(query, resumeOnly = false, nextFavoritesOnly = nextFavorites)
+                    },
+                )
+                TvButton(
+                    stringResource(R.string.tv_sort_label, stringResource(sortMode.labelRes)),
+                    {
+                        val nextSort = TvLibrarySort.entries[(sortMode.ordinal + 1) % TvLibrarySort.entries.size]
+                        val nextSeed = if (nextSort == TvLibrarySort.Random) {
+                            freshStashRandomServerSort("random", randomSortKey)
+                        } else {
+                            null
+                        }
+                        loadFirstPage(
+                            query,
+                            resumeOnly = false,
+                            nextFavoritesOnly = favoritesOnly,
+                            nextSortMode = nextSort,
+                            nextRandomKey = nextSeed,
+                        )
+                    },
+                )
                 TvButton(stringResource(if (resumable) R.string.tv_library else R.string.tv_resume), {
                     draft = ""
-                    loadFirstPage("", !resumable)
+                    loadFirstPage("", resumeOnly = !resumable, nextFavoritesOnly = false)
                 })
             }
         }
@@ -348,6 +450,7 @@ internal fun TvLibrary(
                 entityHeader()
             }
             items(scenes, key = { "scene-${it.id}" }) { scene ->
+                val activeTurn = previewTurn?.takeIf { it.card == scene.id }
                 TvBrowseTile(
                     profile = profile,
                     image = scene.thumbnailUrl,
@@ -362,11 +465,16 @@ internal fun TvLibrary(
                     requestFocus = focusScene == scene.id,
                     onFocused = {
                         highlightedScene = scene.id
+                        focusedSceneId = scene.id
                         if (focusScene == scene.id) focusScene = null
                     },
                     onOpen = {
                         selected = scene
                         playing = true
+                    },
+                    isPreviewing = activeTurn != null,
+                    previewContent = activeTurn?.let { turn ->
+                        { ScenePreviewMedia(scene, profile, turn, Modifier.fillMaxSize()) }
                     },
                 )
             }

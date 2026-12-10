@@ -81,4 +81,13 @@
     <string name="tv_playback_end_stop">Stop</string>
     <string name="tv_playback_end_repeat">Repeat</string>
     <string name="tv_playback_end_next">Play next</string>
+    <string name="tv_favorites_only_on">Favorites only: On</string>
+    <string name="tv_favorites_only_off">Favorites only</string>
+    <string name="tv_sort_label">Sort: %1$s</string>
+    <string name="tv_sort_updated">Updated</string>
+    <string name="tv_sort_date">Release date</string>
+    <string name="tv_sort_rating">Rating</string>
+    <string name="tv_sort_plays">Play count</string>
+    <string name="tv_sort_random">Random</string>
+    <string name="tv_detail_mutation_failed">Could not save change. Try again.</string>
 </resources>

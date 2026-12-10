@@ -108,6 +108,8 @@ internal fun TvBrowseTile(
     studioCode: String? = null,
     releaseDate: String? = null,
     captionHeight: Dp = 54.dp,
+    previewContent: (@Composable () -> Unit)? = null,
+    isPreviewing: Boolean = false,
 ) {
     val requester = remember { FocusRequester() }
     var focused by remember { mutableStateOf(false) }
@@ -136,7 +138,8 @@ internal fun TvBrowseTile(
     ) {
         Box(Modifier.fillMaxWidth().aspectRatio(aspectRatio).clip(RoundedCornerShape(topStart = 9.dp, topEnd = 9.dp))) {
             TvArtwork(profile, image, Modifier.fillMaxSize(), contentScale)
-            if (duration.isNotBlank()) {
+            previewContent?.invoke()
+            if (!isPreviewing && duration.isNotBlank()) {
                 Text(
                     duration,
                     Modifier.align(Alignment.BottomEnd).padding(7.dp)
@@ -145,7 +148,7 @@ internal fun TvBrowseTile(
                     style = MaterialTheme.typography.labelMedium,
                 )
             }
-            if (focused && playable) {
+            if (!isPreviewing && focused && playable) {
                 Text(
                     "▶",
                     Modifier.align(Alignment.TopStart).padding(8.dp)
@@ -154,7 +157,7 @@ internal fun TvBrowseTile(
                     color = colors.onPrimary,
                 )
             }
-            if (progress > 0f) {
+            if (!isPreviewing && progress > 0f) {
                 Box(
                     Modifier.align(Alignment.BottomStart).fillMaxWidth(progress.coerceIn(0f, 1f))
                         .height(3.dp).background(colors.primary),
