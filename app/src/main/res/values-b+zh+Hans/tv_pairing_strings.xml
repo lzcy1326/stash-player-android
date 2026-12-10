@@ -11,6 +11,6 @@
     <string name="tv_pairing_sending">正在发送到电视…</string>
     <string name="tv_pairing_invalid">请扫描 Stash Player TV 显示的配对二维码。</string>
     <string name="tv_pairing_saved">电视已连接服务器并保存配置。</string>
-    <string name="tv_pairing_rejected">电视无法连接 Stash，请查看电视上的提示。</string>
-    <string name="tv_pairing_send_failed">发送失败，请确认手机和电视在同一局域网，再扫描新二维码。</string>
+    <string name="tv_pairing_rejected">电视已收到配置，但无法连接 Stash，请查看电视上的提示。</string>
+    <string name="tv_pairing_send_failed">电视未收到配置，请确认手机和电视未连接访客 Wi-Fi 且路由器未开启客户端隔离（同名 Wi-Fi 下也可能无法互通），然后扫描新二维码重试。</string>
 </resources>

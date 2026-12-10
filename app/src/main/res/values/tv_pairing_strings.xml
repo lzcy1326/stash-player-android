@@ -11,6 +11,6 @@
     <string name="tv_pairing_sending">Sending to TV…</string>
     <string name="tv_pairing_invalid">Scan a pairing code from Stash Player TV.</string>
     <string name="tv_pairing_saved">The TV connected and saved your server settings.</string>
-    <string name="tv_pairing_rejected">The TV could not connect to Stash. Check the message on the TV.</string>
-    <string name="tv_pairing_send_failed">Could not send settings. Check that both devices are on the same network and scan a new code.</string>
+    <string name="tv_pairing_rejected">The TV received the settings, but could not connect to Stash. Check the message on the TV.</string>
+    <string name="tv_pairing_send_failed">The TV did not receive settings. Check that neither device is on guest Wi-Fi and router client isolation is off (same Wi-Fi name may still isolate), then scan a new code.</string>
 </resources>

@@ -9,6 +9,14 @@
     <string name="tv_pairing_expired">This code expired. Refresh to show a new one.</string>
     <string name="tv_pairing_start_failed">Could not start pairing. Refresh to try again.</string>
     <string name="tv_pairing_refresh">Refresh code</string>
+    <string name="tv_pairing_local_ip">TV IP: %1$s</string>
+    <string name="tv_pairing_troubleshoot">Not received?</string>
+    <string name="tv_pairing_hide_help">Hide tips</string>
+    <string name="tv_pairing_stage_not_received">TV did not receive settings</string>
+    <string name="tv_pairing_hint_not_received">Check that neither device is on guest Wi-Fi and router client/AP isolation is off (devices on the same Wi-Fi name may still be isolated). You can also go back and enter the address manually.</string>
+    <string name="tv_pairing_stage_stash_failed">TV received settings, but could not connect to Stash</string>
+    <string name="tv_pairing_target_server">Target address: %1$s</string>
+    <string name="tv_pairing_hint_stash_failed">Phone-to-TV transfer succeeded. Check that this Stash address is reachable from the TV and that credentials are valid.</string>
     <string name="tv_loading">Loading…</string>
     <string name="tv_server">Server settings</string>
     <string name="tv_setup_hint">Enter the Stash address reachable from this TV.</string>

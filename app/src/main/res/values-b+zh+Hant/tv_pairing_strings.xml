@@ -11,6 +11,6 @@
     <string name="tv_pairing_sending">正在傳送到電視…</string>
     <string name="tv_pairing_invalid">請掃描 Stash Player TV 顯示的配對 QR Code。</string>
     <string name="tv_pairing_saved">電視已連線至伺服器並儲存設定。</string>
-    <string name="tv_pairing_rejected">電視無法連線至 Stash，請查看電視上的提示。</string>
-    <string name="tv_pairing_send_failed">傳送失敗，請確認手機和電視在同一區域網路，再掃描新的 QR Code。</string>
+    <string name="tv_pairing_rejected">電視已收到設定，但無法連線至 Stash，請查看電視上的提示。</string>
+    <string name="tv_pairing_send_failed">電視未收到設定，請確認手機和電視未連線至訪客 Wi-Fi 且路由器未開啟用戶端隔離（同名 Wi-Fi 下也可能無法互通），再掃描新的 QR Code 重試。</string>
 </resources>
