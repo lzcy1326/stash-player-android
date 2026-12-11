@@ -1,16 +1,16 @@
 {
   "phone": {
-    "versionName": "1.15.0-lzcy1.6.4",
-    "versionCode": 65010604,
-    "apkUrl": "https://github.com/lzcy1326/stash-player-android/releases/download/phone-v1.15.0-lzcy1.6.4/StashPlayer-Mobile-1.15.0-lzcy1.6.4.apk",
-    "releaseUrl": "https://github.com/lzcy1326/stash-player-android/releases/tag/phone-v1.15.0-lzcy1.6.4",
-    "notes": "同步上游 v1.15.0，新增「跳过片头」时长设置并收入播放器「播放设置」面板，弹窗打开时暂停控制条自动隐藏。"
+    "versionName": "1.15.0-lzcy1.7.0",
+    "versionCode": 65010700,
+    "apkUrl": "https://github.com/lzcy1326/stash-player-android/releases/download/phone-v1.15.0-lzcy1.7.0/StashPlayer-Mobile-1.15.0-lzcy1.7.0.apk",
+    "releaseUrl": "https://github.com/lzcy1326/stash-player-android/releases/tag/phone-v1.15.0-lzcy1.7.0",
+    "notes": "重构竖横屏播放器布局与右侧窄幅四档倍速面板，快进预览改为透明紧凑样式，长按倍速默认改为 2.0x，并完善电视扫码配对排查提示。"
   },
   "tv": {
-    "versionName": "1.14.1-lzcy1.6.0",
-    "versionCode": 62010600,
-    "apkUrl": "https://github.com/lzcy1326/stash-player-android/releases/download/tv-v1.14.1-lzcy1.6.0/StashPlayer-TV-1.14.1-lzcy1.6.0.apk",
-    "releaseUrl": "https://github.com/lzcy1326/stash-player-android/releases/tag/tv-v1.14.1-lzcy1.6.0",
-    "notes": "同步上游 1.14.1 共享代码，保留现有电视播放功能。"
+    "versionName": "1.15.0-lzcy1.7.0",
+    "versionCode": 65010700,
+    "apkUrl": "https://github.com/lzcy1326/stash-player-android/releases/download/tv-v1.15.0-lzcy1.7.0/StashPlayer-TV-1.15.0-lzcy1.7.0.apk",
+    "releaseUrl": "https://github.com/lzcy1326/stash-player-android/releases/tag/tv-v1.15.0-lzcy1.7.0",
+    "notes": "重构透明播放器控件与内置播放设置面板，新增四档倍速菜单、左右键统一透明预览条、暂停态自动呼出与提示、片库筛选排序与聚焦预览，并新增电视端检查更新。"
   }
 }
