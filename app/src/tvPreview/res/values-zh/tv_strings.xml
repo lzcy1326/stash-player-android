@@ -93,4 +93,7 @@
     <string name="tv_update_allow_install">允许安装未知来源</string>
     <string name="tv_speed_normal">原速</string>
     <string name="tv_speed_normal_option">1.0x (原速)</string>
+    <string name="tv_status_paused">已暂停</string>
+    <string name="tv_status_playing">播放中</string>
+    <string name="tv_seek_scrub_hint">松开按键跳转</string>
 </resources>

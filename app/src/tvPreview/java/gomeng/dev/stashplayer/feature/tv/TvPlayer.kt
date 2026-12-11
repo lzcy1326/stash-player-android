@@ -6,17 +6,27 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Pause
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -35,13 +45,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -96,7 +108,6 @@ internal fun TvPlayer(
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
-    val focusManager = LocalFocusManager.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val settingsRepository = remember(context) { StashSettingsRepository(context.applicationContext) }
     val similarScenesRepository = remember(client, profile) { buildSimilarScenesRepository(client, profile) }
@@ -112,12 +123,15 @@ internal fun TvPlayer(
     val surfaceFocus = remember { FocusRequester() }
     val controlsFocus = remember { FocusRequester() }
     val speedButtonFocus = remember { FocusRequester() }
+    val settingsButtonFocus = remember { FocusRequester() }
     val speedOptionFocuses = remember { List(PLAYER_PLAYBACK_SPEED_OPTIONS.size) { FocusRequester() } }
     var stream by remember { mutableStateOf<StashStream?>(null) }
     var candidate by remember { mutableStateOf<ResolvedStashStreamCandidate?>(null) }
     var controlsVisible by remember { mutableStateOf(false) }
     var speedMenuOpen by remember { mutableStateOf(false) }
     var wasSpeedMenuOpen by remember { mutableStateOf(false) }
+    var settingsOpen by remember { mutableStateOf(false) }
+    var wasSettingsOpen by remember { mutableStateOf(false) }
     var lastControlInteractionAt by remember { mutableLongStateOf(SystemClock.uptimeMillis()) }
     var loadFailed by remember { mutableStateOf(false) }
     var playbackError by remember { mutableStateOf<String?>(null) }
@@ -234,11 +248,28 @@ internal fun TvPlayer(
     }
 
     fun togglePlayback() {
-        if (player.playWhenReady) controller.pause() else player.play()
+        lastControlInteractionAt = SystemClock.uptimeMillis()
+        if (player.playWhenReady) {
+            previewTarget = null
+            hidePreviewJob?.cancel()
+            controller.pause()
+            controlsVisible = true
+        } else {
+            player.play()
+        }
     }
 
-    fun seek(deltaMs: Long) {
-        if (ready) controller.seekBy(deltaMs)
+    fun seekWithPreview(deltaMs: Long) {
+        if (!ready) return
+        val base = previewTarget ?: player.currentPosition.coerceAtLeast(0L)
+        val target = if (duration > 0L) (base + deltaMs).coerceIn(0L, duration) else (base + deltaMs).coerceAtLeast(0L)
+        controller.seekTo(target, resumePlayback = player.playWhenReady)
+        previewTarget = target
+        hidePreviewJob?.cancel()
+        hidePreviewJob = scope.launch {
+            delay(1_800)
+            previewTarget = null
+        }
     }
 
     fun switchStream() {
@@ -367,10 +398,12 @@ internal fun TvPlayer(
     LaunchedEffect(showControls, hasError) {
         if (showControls) {
             lastControlInteractionAt = SystemClock.uptimeMillis()
-            if (!speedMenuOpen) controlsFocus.requestFocus()
+            if (!speedMenuOpen && !settingsOpen) controlsFocus.requestFocus()
         } else {
             speedMenuOpen = false
             wasSpeedMenuOpen = false
+            settingsOpen = false
+            wasSettingsOpen = false
             surfaceFocus.requestFocus()
         }
     }
@@ -381,18 +414,29 @@ internal fun TvPlayer(
             speedOptionFocuses[selectedIndex].requestFocus()
         } else if (!speedMenuOpen && wasSpeedMenuOpen && showControls && !hasError) {
             wasSpeedMenuOpen = false
-            speedButtonFocus.requestFocus()
+            if (!settingsOpen) speedButtonFocus.requestFocus()
         }
     }
-    LaunchedEffect(controlsVisible, playRequested, speedMenuOpen, hasError, lastControlInteractionAt) {
-        if (!controlsVisible || !playRequested || speedMenuOpen || hasError) return@LaunchedEffect
+    LaunchedEffect(settingsOpen, showControls, hasError) {
+        if (settingsOpen && showControls && !hasError) {
+            wasSettingsOpen = true
+        } else if (!settingsOpen && wasSettingsOpen && showControls && !hasError) {
+            wasSettingsOpen = false
+            if (!speedMenuOpen) settingsButtonFocus.requestFocus()
+        }
+    }
+    LaunchedEffect(controlsVisible, playRequested, speedMenuOpen, settingsOpen, hasError, lastControlInteractionAt) {
+        if (!controlsVisible || !playRequested || speedMenuOpen || settingsOpen || hasError) return@LaunchedEffect
         delay(TV_CONTROLS_AUTO_HIDE_MS)
         if (SystemClock.uptimeMillis() - lastControlInteractionAt >= TV_CONTROLS_AUTO_HIDE_MS) {
             controlsVisible = false
         }
     }
     BackHandler {
-        if (speedMenuOpen) {
+        if (settingsOpen) {
+            settingsOpen = false
+            lastControlInteractionAt = SystemClock.uptimeMillis()
+        } else if (speedMenuOpen) {
             speedMenuOpen = false
             lastControlInteractionAt = SystemClock.uptimeMillis()
         } else if (scrubbing || heldDirection != 0) {
@@ -411,6 +455,9 @@ internal fun TvPlayer(
             if (showControls) {
                 lastControlInteractionAt = SystemClock.uptimeMillis()
             }
+            if (settingsOpen) {
+                return@onPreviewKeyEvent false
+            }
             val direction = when (code) {
                 KeyEvent.KEYCODE_DPAD_LEFT -> -1
                 KeyEvent.KEYCODE_DPAD_RIGHT -> 1
@@ -419,21 +466,20 @@ internal fun TvPlayer(
             if (speedMenuOpen && direction != 0) {
                 return@onPreviewKeyEvent true
             }
-            if (direction != 0 && !closing && !hasError) {
+            if (direction != 0 && !closing && !hasError && !showControls) {
                 when (native.action) {
                     KeyEvent.ACTION_DOWN -> {
                         if (native.repeatCount == 0 && heldDirection == 0) {
                             heldDirection = direction
                             holdStartedAt = SystemClock.uptimeMillis()
                             hidePreviewJob?.cancel()
-                            previewTarget = null
                             holdJob = scope.launch {
                                 delay(TV_HOLD_THRESHOLD_MS)
                                 if (heldDirection != direction || !ready || duration <= 0L) return@launch
                                 // Both directions scrub with the timeline and sprite preview; the
                                 // rate keeps growing with the hold time (see tvScrubStepMs).
                                 scrubResume = player.playWhenReady
-                                previewTarget = player.currentPosition.coerceAtLeast(0L)
+                                previewTarget = previewTarget ?: player.currentPosition.coerceAtLeast(0L)
                                 controller.holdPlaybackForSeekPreview()
                                 scrubbing = true
                                 while (heldDirection == direction && scrubbing) {
@@ -458,17 +504,15 @@ internal fun TvPlayer(
                                 scrubbing = false
                                 controller.seekTo(target, resumePlayback = scrubResume)
                                 hidePreviewJob = scope.launch {
-                                    delay(1_500)
+                                    delay(1_800)
                                     previewTarget = null
                                 }
-                            } else if (controlsVisible) {
-                                focusManager.moveFocus(if (direction < 0) FocusDirection.Left else FocusDirection.Right)
                             } else {
-                                // Quick repeated presses escalate 10s → 20s → 30s → 60s.
+                                // Quick repeated presses escalate 10s → 20s → 30s → 60s and open the same seek preview.
                                 val now = SystemClock.uptimeMillis()
                                 pressCount = if (now - lastPressAt <= TV_REPEAT_WINDOW_MS) pressCount + 1 else 1
                                 lastPressAt = now
-                                seek(direction * tvSeekStepMs(pressCount))
+                                seekWithPreview(direction * tvSeekStepMs(pressCount))
                             }
                         }
                     }
@@ -479,9 +523,15 @@ internal fun TvPlayer(
                 closing || hasError -> null
                 code == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> ::togglePlayback
                 code == KeyEvent.KEYCODE_MEDIA_PLAY -> ({ player.play() })
-                code == KeyEvent.KEYCODE_MEDIA_PAUSE -> controller::pause
-                code == KeyEvent.KEYCODE_MEDIA_REWIND -> ({ seek(-10_000) })
-                code == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> ({ seek(10_000) })
+                code == KeyEvent.KEYCODE_MEDIA_PAUSE -> ({
+                    previewTarget = null
+                    hidePreviewJob?.cancel()
+                    controller.pause()
+                    controlsVisible = true
+                    lastControlInteractionAt = SystemClock.uptimeMillis()
+                })
+                code == KeyEvent.KEYCODE_MEDIA_REWIND -> ({ seekWithPreview(-10_000) })
+                code == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> ({ seekWithPreview(10_000) })
                 showControls -> null
                 code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER -> ::togglePlayback
                 code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN -> ({
@@ -528,73 +578,100 @@ internal fun TvPlayer(
             stream == null || !ready || closing ->
                 Text(stringResource(R.string.tv_loading), Modifier.align(Alignment.Center), color = Color.White)
         }
-        if (showControls && !hasError) {
-            Column(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color(0xE61B1725))
-                    .padding(horizontal = 42.dp, vertical = 18.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+        if (showControls && !hasError && !settingsOpen) {
+            Box(
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(Color.Black.copy(alpha = 0.58f), Color.Transparent),
+                        ),
+                    )
+                    .padding(horizontal = 42.dp, vertical = 22.dp),
             ) {
-                Text(scene.title, style = MaterialTheme.typography.titleLarge, maxLines = 1)
-                Text(candidate?.sourceLabel ?: stream?.sourceLabel.orEmpty())
-                LinearProgressIndicator(
-                    progress = { if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f },
-                    modifier = Modifier.fillMaxWidth(),
+                Text(
+                    text = scene.title,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
-                Text("${formatPlayerPosition(position)} / ${formatPlayerPosition(duration)}")
+            }
+            Column(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.72f)),
+                        ),
+                    )
+                    .padding(horizontal = 42.dp, vertical = 22.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                TvSeekProgressBar(
+                    fraction = if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f,
+                )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    TvButton(
-                        stringResource(if (playRequested) R.string.tv_pause else R.string.tv_play),
-                        ::togglePlayback,
-                        Modifier.focusRequester(controlsFocus),
+                    TvPlayerControlPill(
+                        label = stringResource(if (playRequested) R.string.tv_status_playing else R.string.tv_status_paused),
+                        icon = if (playRequested) Icons.Outlined.PlayArrow else Icons.Outlined.Pause,
+                        onClick = ::togglePlayback,
+                        modifier = Modifier.focusRequester(controlsFocus),
+                        selected = !playRequested,
                     )
-                    TvButton(stringResource(R.string.tv_rewind), { seek(-10_000) })
-                    TvButton(stringResource(R.string.tv_forward), { seek(10_000) })
-                    TvButton(
-                        stringResource(
-                            when (aspectRatioMode) {
-                                AspectRatioMode.Fit -> R.string.tv_aspect_fit
-                                AspectRatioMode.Stretch -> R.string.tv_aspect_stretch
-                                AspectRatioMode.Crop -> R.string.tv_aspect_crop
-                            },
-                        ),
-                        { aspectRatioMode = aspectRatioMode.next() },
-                    )
-                    if (sources.size > 1) {
-                        TvButton(stringResource(R.string.tv_switch_stream), ::switchStream)
-                    }
-                    TvButton(stringResource(R.string.tv_back), ::closePlayer)
-                    Spacer(Modifier.weight(1f))
-                    val speedButtonLabel = if (playbackSpeed == 1f) {
+                    val speedValueLabel = if (playbackSpeed == 1f) {
                         stringResource(R.string.tv_speed_normal)
                     } else {
                         "${formatPlayerPlaybackSpeed(playbackSpeed)}x"
                     }
-                    TvButton(
-                        speedButtonLabel,
+                    TvPlayerControlPill(
+                        label = stringResource(R.string.tv_speed_button, speedValueLabel),
+                        icon = null,
                         onClick = {
+                            settingsOpen = false
                             speedMenuOpen = !speedMenuOpen
                             lastControlInteractionAt = SystemClock.uptimeMillis()
                         },
                         modifier = Modifier.focusRequester(speedButtonFocus),
+                        selected = speedMenuOpen || playbackSpeed != 1f,
+                    )
+                    TvPlayerControlPill(
+                        label = stringResource(R.string.tv_playback_settings),
+                        icon = Icons.Outlined.Settings,
+                        onClick = {
+                            speedMenuOpen = false
+                            settingsOpen = true
+                            lastControlInteractionAt = SystemClock.uptimeMillis()
+                        },
+                        modifier = Modifier.focusRequester(settingsButtonFocus),
+                        selected = settingsOpen,
+                    )
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        text = "${formatPlayerPosition(position)} / ${formatPlayerPosition(duration)}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color.White,
                     )
                 }
             }
         }
-        if (showControls && !hasError && speedMenuOpen) {
+        if (showControls && !hasError && speedMenuOpen && !settingsOpen) {
             Surface(
                 modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(end = 42.dp, bottom = 148.dp),
+                    .align(Alignment.BottomStart)
+                    .padding(start = 156.dp, bottom = 84.dp),
                 shape = RoundedCornerShape(12.dp),
-                color = Color(0xF2181B24),
+                color = Color(0xE6141822),
                 border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
             ) {
                 Column(
-                    modifier = Modifier.padding(8.dp),
+                    modifier = Modifier.padding(10.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     PLAYER_PLAYBACK_SPEED_OPTIONS.forEachIndexed { index, speed ->
@@ -605,13 +682,36 @@ internal fun TvPlayer(
                             "${formatPlayerPlaybackSpeed(speed)}x"
                         }
                         TvButton(
-                            label = (if (selected) "✓ " else "") + optionLabel,
+                            label = optionLabel,
                             onClick = { selectPlaybackSpeed(speed) },
-                            modifier = Modifier.focusRequester(speedOptionFocuses[index]),
+                            modifier = Modifier.width(148.dp).focusRequester(speedOptionFocuses[index]),
+                            selected = selected,
+                            translucent = true,
                         )
                     }
                 }
             }
+        }
+        if (showControls && !hasError && settingsOpen) {
+            TvPlaybackSettings(
+                repository = settingsRepository,
+                aspectRatioMode = aspectRatioMode,
+                onCycleAspectRatio = {
+                    aspectRatioMode = aspectRatioMode.next()
+                    lastControlInteractionAt = SystemClock.uptimeMillis()
+                },
+                currentSourceLabel = candidate?.sourceLabel ?: stream?.sourceLabel,
+                canSwitchStream = sources.size > 1,
+                onSwitchStream = {
+                    switchStream()
+                    lastControlInteractionAt = SystemClock.uptimeMillis()
+                },
+                onBack = {
+                    settingsOpen = false
+                    lastControlInteractionAt = SystemClock.uptimeMillis()
+                },
+                modifier = Modifier.align(Alignment.CenterEnd),
+            )
         }
         previewTarget?.takeUnless { showControls }?.let { target ->
             TvSeekPreview(
@@ -620,8 +720,55 @@ internal fun TvPlayer(
                 frame = findStashSpriteAtTime(spriteFrames, target / 1000.0),
                 profile = profile,
                 imageLoader = spriteLoader,
+                scrubbing = scrubbing,
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
         }
+    }
+}
+
+@Composable
+private fun TvPlayerControlPill(
+    label: String,
+    icon: ImageVector?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    selected: Boolean = false,
+) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(18.dp)
+    val colors = MaterialTheme.colorScheme
+    val borderColor = when {
+        focused -> Color.White
+        selected -> colors.primary
+        else -> Color.White.copy(alpha = 0.2f)
+    }
+    val containerColor = when {
+        focused -> colors.primary
+        selected -> colors.primary.copy(alpha = 0.24f)
+        else -> Color.Black.copy(alpha = 0.48f)
+    }
+    val contentColor = when {
+        focused -> colors.onPrimary
+        selected -> colors.primary
+        else -> Color.White
+    }
+    Button(
+        onClick = onClick,
+        shape = shape,
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = containerColor,
+            contentColor = contentColor,
+        ),
+        modifier = modifier
+            .onFocusChanged { focused = it.isFocused }
+            .border(if (focused) 2.dp else 1.dp, borderColor, shape),
+    ) {
+        if (icon != null) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+        }
+        Text(label)
     }
 }

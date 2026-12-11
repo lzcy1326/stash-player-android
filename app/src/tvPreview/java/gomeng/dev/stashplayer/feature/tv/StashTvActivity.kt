@@ -141,7 +141,7 @@ private fun StashTvApp(demoProfile: StashServerProfile?, backgroundEpoch: Int) {
             locked -> activity.finish()
             page == TvPrivacyPage.Settings -> show(TvPrivacyPage.Home)
             page == TvPrivacyPage.Privacy || page == TvPrivacyPage.Server ||
-                page == TvPrivacyPage.Playback || page == TvPrivacyPage.Update -> show(TvPrivacyPage.Settings)
+                page == TvPrivacyPage.Update -> show(TvPrivacyPage.Settings)
             else -> {
                 pendingPin = ""
                 show(TvPrivacyPage.Privacy)
@@ -233,14 +233,9 @@ private fun StashTvApp(demoProfile: StashServerProfile?, backgroundEpoch: Int) {
                 R.string.tv_settings,
                 listOf(
                     R.string.tv_server to { show(TvPrivacyPage.Server) },
-                    R.string.tv_playback_settings to { show(TvPrivacyPage.Playback) },
                     R.string.tv_privacy to { show(TvPrivacyPage.Privacy) },
                     R.string.tv_check_update to { show(TvPrivacyPage.Update) },
                 ),
-            )
-            page == TvPrivacyPage.Playback -> TvPlaybackSettings(
-                repository = repository,
-                onBack = { show(TvPrivacyPage.Settings) },
             )
             page == TvPrivacyPage.Update -> {
                 val currentVersionName = remember(context) {
@@ -473,19 +468,50 @@ internal fun Modifier.onTvTextFieldKeys(
 }
 
 @Composable
-internal fun TvButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+internal fun TvButton(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    selected: Boolean = false,
+    translucent: Boolean = false,
+) {
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(10.dp)
     val colors = MaterialTheme.colorScheme
+    val borderColor = when {
+        focused -> Color.White
+        selected -> colors.primary
+        translucent -> Color.White.copy(alpha = 0.16f)
+        else -> Color.Transparent
+    }
+    val borderWidth = when {
+        focused -> 2.dp
+        selected -> 1.5.dp
+        translucent -> 1.dp
+        else -> 2.dp
+    }
+    val containerColor = when {
+        focused -> colors.primary
+        selected -> colors.primary.copy(alpha = 0.24f)
+        translucent -> Color.Black.copy(alpha = 0.48f)
+        else -> colors.surface
+    }
+    val contentColor = when {
+        focused -> colors.onPrimary
+        selected -> colors.primary
+        translucent -> Color.White
+        else -> colors.onSurface
+    }
     Button(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier.onFocusChanged { focused = it.isFocused }
-            .border(2.dp, if (focused) Color.White else Color.Transparent, shape),
+            .border(borderWidth, borderColor, shape),
         shape = shape,
         colors = ButtonDefaults.buttonColors(
-            containerColor = if (focused) colors.primary else colors.surface,
-            contentColor = if (focused) colors.onPrimary else colors.onSurface,
+            containerColor = containerColor,
+            contentColor = contentColor,
         ),
     ) {
         Text(label)

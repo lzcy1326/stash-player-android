@@ -93,4 +93,7 @@
     <string name="tv_update_allow_install">Allow app installs</string>
     <string name="tv_speed_normal">Normal</string>
     <string name="tv_speed_normal_option">1.0x (Normal)</string>
+    <string name="tv_status_paused">Paused</string>
+    <string name="tv_status_playing">Playing</string>
+    <string name="tv_seek_scrub_hint">Release to seek</string>
 </resources>

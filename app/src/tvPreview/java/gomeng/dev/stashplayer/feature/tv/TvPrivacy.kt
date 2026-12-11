@@ -89,7 +89,7 @@ internal class TvPinStore(context: Context) {
     }
 }
 
-internal enum class TvPrivacyPage { Home, Settings, Privacy, Server, Playback, Update, Unlock, Change, Disable, Create, Confirm }
+internal enum class TvPrivacyPage { Home, Settings, Privacy, Server, Update, Unlock, Change, Disable, Create, Confirm }
 
 @Composable
 internal fun TvPinScreen(
