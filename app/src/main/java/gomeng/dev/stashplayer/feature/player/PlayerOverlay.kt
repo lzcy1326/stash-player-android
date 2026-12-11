@@ -1,20 +1,33 @@
 package gomeng.dev.stashplayer.feature.player
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutoutPadding
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LockOpen
@@ -64,6 +77,7 @@ import gomeng.dev.stashplayer.core.player.PlayerSeparatedPlaybackOptionSheet
 import gomeng.dev.stashplayer.core.player.PlayerStreamPreferenceOption
 import gomeng.dev.stashplayer.core.player.PlayerStreamSourceOption
 import gomeng.dev.stashplayer.core.player.PlayerSeekPreviewTimelineUiState
+import gomeng.dev.stashplayer.core.player.buildPlayerPlaybackSpeedQuickOptions
 import gomeng.dev.stashplayer.core.player.buildPlayerSeekPreviewTimelineUiState
 import gomeng.dev.stashplayer.core.player.playerLockButtonContentDescription
 import gomeng.dev.stashplayer.core.player.resolvePlayerBackAction
@@ -273,6 +287,7 @@ fun PlayerOverlay(
         }
     }
     val playbackOptionsOpen = activePlaybackOptionSheet != null || introSkipSheetOpen || overflowMenuOpen || speedMenuOpen
+    val speedSidePanelActive = isFullscreenOrLandscape && !locked && speedMenuOpen
     val displayedPositionMs = when {
         sliderDragging && durationMs > 0L -> (sliderPreviewFraction * durationMs).roundToLong()
         seekPreview != null && durationMs > 0L -> seekPreview.targetPositionMs.coerceIn(0L, durationMs)
@@ -344,7 +359,7 @@ fun PlayerOverlay(
     }
 
     Box(modifier = modifier) {
-        if (visibilityPolicy.showTopControls) {
+        if (visibilityPolicy.showTopControls && !speedSidePanelActive) {
             Box(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
@@ -379,7 +394,7 @@ fun PlayerOverlay(
             )
         }
 
-        if ((isFullscreenOrLandscape && visibilityPolicy.showBottomControls && !locked) || (locked && showUnlockControl)) {
+        if (!speedSidePanelActive && ((isFullscreenOrLandscape && visibilityPolicy.showBottomControls && !locked) || (locked && showUnlockControl))) {
             IconButton(
                 onClick = onToggleLock,
                 modifier = Modifier
@@ -431,12 +446,12 @@ fun PlayerOverlay(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()
-                        .padding(bottom = if (visibilityPolicy.showBottomControls) 108.dp else 28.dp),
+                        .padding(bottom = if (visibilityPolicy.showBottomControls) 88.dp else 28.dp),
                 )
             }
         }
 
-        if (visibilityPolicy.showBottomControls) {
+        if (visibilityPolicy.showBottomControls && !speedSidePanelActive) {
             PlayerBottomControls(
                 title = title,
                 displayedPositionMs = displayedPositionMs,
@@ -511,6 +526,17 @@ fun PlayerOverlay(
                     },
             )
         }
+
+        if (speedSidePanelActive) {
+            PlayerLandscapeSpeedSidePanel(
+                playbackSpeed = playbackSpeed,
+                onSelectPlaybackSpeed = { speed ->
+                    onSelectPlaybackSpeed(speed)
+                    speedMenuOpen = false
+                },
+                onDismiss = { speedMenuOpen = false },
+            )
+        }
     }
 
     if (introSkipSheetOpen) {
@@ -560,6 +586,80 @@ fun PlayerOverlay(
         )
     }
 
+}
+
+@Composable
+private fun PlayerLandscapeSpeedSidePanel(
+    playbackSpeed: Float,
+    onSelectPlaybackSpeed: (Float) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val panelWidth = (maxWidth * 0.28f).coerceIn(184.dp, 240.dp)
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismiss,
+                ),
+        )
+        Box(
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .fillMaxHeight()
+                .width(panelWidth)
+                .background(Color.Black.copy(alpha = 0.84f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {},
+                )
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End + WindowInsetsSides.Vertical)),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+            ) {
+                buildPlayerPlaybackSpeedQuickOptions(playbackSpeed).forEach { option ->
+                    Surface(
+                        onClick = { onSelectPlaybackSpeed(option.speed) },
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (option.selected) {
+                            Color.White.copy(alpha = 0.16f)
+                        } else {
+                            Color.White.copy(alpha = 0.09f)
+                        },
+                        border = if (option.selected) {
+                            BorderStroke(1.dp, StashColors.Primary.copy(alpha = 0.55f))
+                        } else {
+                            null
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 18.dp),
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
+                            Text(
+                                text = option.label,
+                                color = if (option.selected) StashColors.Primary else Color.White,
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = if (option.selected) FontWeight.SemiBold else FontWeight.Normal,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable

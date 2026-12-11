@@ -32,7 +32,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
 import androidx.compose.material.icons.outlined.Bookmarks
-import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Favorite
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Fullscreen
@@ -63,7 +62,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
@@ -73,11 +71,8 @@ import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupProperties
 import gomeng.dev.stashplayer.core.model.SimilarSceneRecommendation
 import gomeng.dev.stashplayer.core.model.SimilarVideosLayoutContext
 import gomeng.dev.stashplayer.core.model.SimilarVideosRecommendationSource
@@ -101,7 +96,6 @@ import gomeng.dev.stashplayer.core.player.PlayerInfoDrawerSeekRowUiState
 import gomeng.dev.stashplayer.core.player.PlayerInfoDrawerState
 import gomeng.dev.stashplayer.core.player.PlayerWatchPageController
 import gomeng.dev.stashplayer.core.player.buildPlayerExpandedStashActionRowItems
-import gomeng.dev.stashplayer.core.player.buildPlayerPlaybackSpeedQuickOptions
 import gomeng.dev.stashplayer.core.player.formatPlayerPosition
 import gomeng.dev.stashplayer.core.player.playerPlaybackSpeedLabel
 import gomeng.dev.stashplayer.core.player.playerPlaybackSpeedOptionsContentDescription
@@ -218,7 +212,7 @@ fun PlayerBottomControls(
                 ReusableThinPlayerSeekBar(
                     fraction = seekRowUiState.sliderFraction,
                     enabled = seekRowUiState.sliderEnabled,
-                    visualPolicy = chrome.seekBarVisualPolicy,
+                    visualPolicy = chrome.seekBarVisualPolicy.copy(touchTargetHeightDp = 32),
                     onFractionChange = onSliderFractionChange,
                     onChangeFinished = onSliderChangeFinished,
                 )
@@ -259,15 +253,15 @@ fun PlayerBottomControls(
             )
             .navigationBarsPadding()
             .displayCutoutPadding()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(0.dp),
     ) {
         ReusablePlayerSeekRow(
             displayedPositionMs = displayedPositionMs,
             durationMs = durationMs,
             sliderFraction = seekRowUiState.sliderFraction,
             sliderEnabled = seekRowUiState.sliderEnabled,
-            visualPolicy = chrome.seekBarVisualPolicy,
+            visualPolicy = chrome.seekBarVisualPolicy.copy(touchTargetHeightDp = 28),
             onSliderFractionChange = onSliderFractionChange,
             onSliderChangeFinished = onSliderChangeFinished,
         )
@@ -301,7 +295,6 @@ private fun PlayerLandscapeActionRow(
     onSelectPlaybackSpeed: (Float) -> Unit,
     onToggleScreenOrientation: () -> Unit,
 ) {
-    val density = LocalDensity.current
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -340,78 +333,25 @@ private fun PlayerLandscapeActionRow(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box {
-                Surface(
-                    onClick = { onSpeedMenuExpandedChanged(!speedMenuExpanded) },
-                    shape = RoundedCornerShape(18.dp),
-                    color = Color.Black.copy(alpha = 0.28f),
-                    border = BorderStroke(
-                        width = 1.dp,
-                        color = if (speedMenuExpanded) StashColors.Primary else Color.White.copy(alpha = 0.24f),
-                    ),
-                    modifier = Modifier
-                        .heightIn(min = 38.dp)
-                        .semantics { contentDescription = playerPlaybackSpeedOptionsContentDescription(playbackSpeed) },
-                ) {
-                    Text(
-                        text = playerPlaybackSpeedLabel(playbackSpeed),
-                        color = if (playbackSpeed != 1f) StashColors.Primary else Color.White,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Medium,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-                    )
-                }
-                if (speedMenuExpanded) {
-                    Popup(
-                        alignment = Alignment.BottomEnd,
-                        offset = IntOffset(0, -with(density) { 46.dp.roundToPx() }),
-                        onDismissRequest = { onSpeedMenuExpandedChanged(false) },
-                        properties = PopupProperties(focusable = true),
-                    ) {
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = Color(0xEB14161D),
-                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
-                            shadowElevation = 8.dp,
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .widthIn(min = 136.dp)
-                                    .padding(vertical = 6.dp),
-                            ) {
-                                buildPlayerPlaybackSpeedQuickOptions(playbackSpeed).forEach { option ->
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clickable {
-                                                onSelectPlaybackSpeed(option.speed)
-                                                onSpeedMenuExpandedChanged(false)
-                                            }
-                                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Text(
-                                            text = option.label,
-                                            color = if (option.selected) StashColors.Primary else Color.White,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = if (option.selected) FontWeight.SemiBold else FontWeight.Normal,
-                                            modifier = Modifier.weight(1f),
-                                        )
-                                        if (option.selected) {
-                                            Icon(
-                                                imageVector = Icons.Outlined.Check,
-                                                contentDescription = null,
-                                                tint = StashColors.Primary,
-                                                modifier = Modifier.size(16.dp),
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+            Surface(
+                onClick = { onSpeedMenuExpandedChanged(!speedMenuExpanded) },
+                shape = RoundedCornerShape(18.dp),
+                color = Color.Black.copy(alpha = 0.28f),
+                border = BorderStroke(
+                    width = 1.dp,
+                    color = if (speedMenuExpanded) StashColors.Primary else Color.White.copy(alpha = 0.24f),
+                ),
+                modifier = Modifier
+                    .heightIn(min = 34.dp)
+                    .semantics { contentDescription = playerPlaybackSpeedOptionsContentDescription(playbackSpeed) },
+            ) {
+                Text(
+                    text = playerPlaybackSpeedLabel(playbackSpeed),
+                    color = if (playbackSpeed != 1f) StashColors.Primary else Color.White,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                )
             }
             PlayerFullscreenCompactTransportButton(
                 onClick = onToggleScreenOrientation,
@@ -441,7 +381,7 @@ private fun PlayerFullscreenCompactTransportButton(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier
-            .size(PlayerOverlayAccessibilityPolicy.MinimumTouchTargetDp.dp)
+            .size(40.dp)
             .semantics { this.contentDescription = contentDescription }
             .background(
                 color = Color.Black.copy(alpha = if (emphasized) 0.34f else 0.20f),
