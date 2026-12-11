@@ -149,7 +149,7 @@ data class PlayerPresentationMotionState(
     val renderWatchPageContent: Boolean,
 )
 
-val PLAYER_FAST_PLAYBACK_HOLD_SPEED = FastPlaybackHoldSpeedPreference.default.playbackSpeed ?: 1.5f
+val PLAYER_FAST_PLAYBACK_HOLD_SPEED = FastPlaybackHoldSpeedPreference.default.playbackSpeed ?: 2.0f
 
 fun playerFastPlaybackHoldHudText(playbackSpeed: Float): String =
     stashString(R.string.player_fast_playback_hold_hud_text, playerPlaybackSpeedLabel(playbackSpeed))

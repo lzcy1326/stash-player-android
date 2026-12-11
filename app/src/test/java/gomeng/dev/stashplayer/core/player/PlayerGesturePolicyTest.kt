@@ -37,4 +37,12 @@ class PlayerGesturePolicyTest {
         val repeated = first.state.start(2f, false, FastPlaybackHoldSpeedPreference.TwoPointZero)
         assertEquals(1.25f, repeated.state.release().playbackSpeed!!, 0f)
     }
+
+    @Test fun defaultFastPlaybackHoldSpeedIsTwoX() {
+        assertEquals(FastPlaybackHoldSpeedPreference.TwoPointZero, FastPlaybackHoldSpeedPreference.default)
+        assertEquals(2f, PLAYER_FAST_PLAYBACK_HOLD_SPEED, 0f)
+        val started = PlayerFastPlaybackHoldState.Idle.start(1f, false)
+        assertEquals(2f, started.playbackSpeed!!, 0f)
+        assertEquals(1f, started.state.release().playbackSpeed!!, 0f)
+    }
 }

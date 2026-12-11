@@ -266,11 +266,11 @@
     <string name="settings_fast_playback_hold_speed_125_label">1.25x</string>
     <string name="settings_fast_playback_hold_speed_125_description">Skim just a little faster.</string>
     <string name="settings_fast_playback_hold_speed_150_label">1.5x</string>
-    <string name="settings_fast_playback_hold_speed_150_description">The existing default behavior.</string>
+    <string name="settings_fast_playback_hold_speed_150_description">Play at 1.5x while holding.</string>
     <string name="settings_fast_playback_hold_speed_175_label">1.75x</string>
-    <string name="settings_fast_playback_hold_speed_175_description">Faster than default without jumping straight to 2x.</string>
+    <string name="settings_fast_playback_hold_speed_175_description">Play at 1.75x while holding.</string>
     <string name="settings_fast_playback_hold_speed_200_label">2.0x</string>
-    <string name="settings_fast_playback_hold_speed_200_description">Play at 2x while holding.</string>
+    <string name="settings_fast_playback_hold_speed_200_description">Play at 2x while holding (default).</string>
     <string name="settings_player_side_gesture_layout_title">Brightness/volume gesture sides</string>
     <string name="settings_player_side_gesture_layout_description">Choose which screen edge controls brightness or volume during vertical video drags.</string>
     <string name="settings_player_side_gesture_layout_default_label">Default (left brightness · right volume)</string>

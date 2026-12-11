@@ -39,7 +39,7 @@ enum class FastPlaybackHoldSpeedPreference(
     val enabled: Boolean get() = playbackSpeed != null
 
     companion object {
-        val default: FastPlaybackHoldSpeedPreference = OnePointFive
+        val default: FastPlaybackHoldSpeedPreference = TwoPointZero
 
         fun fromPersistedValue(value: String?): FastPlaybackHoldSpeedPreference =
             entries.firstOrNull { it.persistedValue == value?.trim()?.lowercase() } ?: default
