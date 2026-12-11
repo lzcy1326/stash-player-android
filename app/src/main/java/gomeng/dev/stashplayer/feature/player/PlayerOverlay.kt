@@ -441,10 +441,17 @@ fun PlayerOverlay(
                     serverProfile = serverProfile,
                     imageLoader = spriteImageLoader,
                     showProgress = !visibilityPolicy.showBottomControls,
+                    isFullscreenOrLandscape = isFullscreenOrLandscape,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()
-                        .padding(bottom = if (visibilityPolicy.showBottomControls) 88.dp else 28.dp),
+                        .padding(
+                            bottom = when {
+                                !visibilityPolicy.showBottomControls -> 20.dp
+                                isFullscreenOrLandscape -> 72.dp
+                                else -> 44.dp
+                            },
+                        ),
                 )
             }
         }
@@ -667,20 +674,23 @@ private fun PlayerSeekPreviewTimelineCard(
     serverProfile: StashServerProfile?,
     imageLoader: ImageLoader,
     showProgress: Boolean,
+    isFullscreenOrLandscape: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    val thumbWidth = if (isFullscreenOrLandscape) 192.dp else 152.dp
+    val thumbHeight = if (isFullscreenOrLandscape) 108.dp else 86.dp
     Column(
         modifier = modifier.semantics {
             contentDescription = state.contentDescription
         },
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         frame?.let {
             val shape = RoundedCornerShape(8.dp)
             Box(
                 modifier = Modifier
-                    .size(144.dp, 81.dp)
+                    .size(thumbWidth, thumbHeight)
                     .clip(shape)
                     .border(1.dp, Color.White.copy(alpha = 0.28f), shape),
             ) {
@@ -689,17 +699,17 @@ private fun PlayerSeekPreviewTimelineCard(
         }
         Text(
             text = state.targetLabel,
-            style = MaterialTheme.typography.labelLarge,
+            style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.SemiBold,
             color = Color.White,
             modifier = Modifier
                 .background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(6.dp))
-                .padding(horizontal = 8.dp, vertical = 2.dp),
+                .padding(horizontal = 6.dp, vertical = 1.dp),
         )
         if (showProgress) {
             Box(
                 modifier = Modifier
-                    .width(144.dp)
+                    .width(thumbWidth)
                     .height(3.dp)
                     .clip(RoundedCornerShape(StashRadii.Pill))
                     .background(Color.White.copy(alpha = 0.28f)),
