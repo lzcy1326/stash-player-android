@@ -16,10 +16,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -544,6 +547,8 @@ private fun RealPlayerRoute(
 
     var controlsVisible by remember { mutableStateOf(true) }
     var locked by remember { mutableStateOf(false) }
+    var orientationLockedByLockButton by remember { mutableStateOf(false) }
+    var lockedUnlockVisible by remember { mutableStateOf(false) }
     var presentationRouteState by remember(sceneId) {
         mutableStateOf(
             PlayerPresentationRouteState.initial(initialPresentationMode)
@@ -1227,6 +1232,14 @@ private fun RealPlayerRoute(
         }
     }
 
+    LaunchedEffect(locked, lockedUnlockVisible, lastControlInteractionAtMs) {
+        if (!locked || !lockedUnlockVisible) return@LaunchedEffect
+        delay(PLAYER_CONTROLS_AUTO_HIDE_MS)
+        if (System.currentTimeMillis() - lastControlInteractionAtMs >= PLAYER_CONTROLS_AUTO_HIDE_MS) {
+            lockedUnlockVisible = false
+        }
+    }
+
     suspend fun loadRecommendationsForEndedAutoAdvance(): List<SimilarSceneRecommendation> {
         if (similarRecommendations.isNotEmpty()) return similarRecommendations
         val requestKey = PlayerSimilarRecommendationsRequestKey(
@@ -1857,6 +1870,7 @@ private fun RealPlayerRoute(
         ),
         controlsVisible = controlsVisible,
         locked = locked,
+        showUnlockControl = locked && lockedUnlockVisible,
         isPlaying = isPlaying,
         positionMs = positionMs,
         durationMs = durationMs,
@@ -1922,6 +1936,19 @@ private fun RealPlayerRoute(
             locked = toggleResult.locked
             hudText = toggleResult.hudText
             controlsVisible = toggleResult.controlsVisible
+            if (toggleResult.locked) {
+                lockedUnlockVisible = true
+                if (isLandscape) {
+                    orientationLockedByLockButton = true
+                    onRequestLandscape(true)
+                }
+            } else {
+                lockedUnlockVisible = false
+                if (orientationLockedByLockButton && playbackOrientationMode == PlaybackOrientationMode.Sensor) {
+                    onRequestLandscape(null)
+                }
+                orientationLockedByLockButton = false
+            }
         },
         onToggleFullscreenPlayer = {
             markPlayerInteraction()
@@ -1943,11 +1970,10 @@ private fun RealPlayerRoute(
             markPlayerInteraction()
             controlsVisible = true
             playbackSpeed = when (playbackSpeed) {
-                0.5f -> 1f
-                1f -> 1.25f
-                1.25f -> 1.5f
+                1f -> 1.5f
                 1.5f -> 2f
-                else -> 0.5f
+                2f -> 0.5f
+                else -> 1f
             }
             controller.setPlaybackSpeed(playbackSpeed)
             onPlaybackSpeedChange(playbackSpeed)
@@ -2053,6 +2079,8 @@ private fun RealPlayerRoute(
         },
     )
 
+    val showPortraitWatchPage = !isLandscape && !fullscreenChromeActive &&
+        presentationMotionState.renderWatchPageContent && !pictureInPictureActive
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -2061,11 +2089,21 @@ private fun RealPlayerRoute(
         Column(
             modifier = Modifier.fillMaxSize(),
         ) {
+        if (showPortraitWatchPage) {
+            Spacer(modifier = Modifier.fillMaxWidth().statusBarsPadding())
+        }
         Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .background(Color.Black),
+            modifier = if (showPortraitWatchPage && presentationDragUpdate == null) {
+                Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(16f / 9f)
+                    .background(Color.Black)
+            } else {
+                Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .background(Color.Black)
+            },
         ) {
         PlayerSurface(
             controller = controller,
@@ -2102,6 +2140,7 @@ private fun RealPlayerRoute(
             onVolumeFraction = ::updateVolumeFraction,
             onHudText = {
                 markPlayerInteraction()
+                if (locked) lockedUnlockVisible = true
                 hudText = it
             },
             onSeekPreview = updateSeekPreview,
@@ -2271,12 +2310,14 @@ private fun RealPlayerRoute(
                 hudText = it
             },
             presentationGestureLocked = locked,
-            modifier = Modifier
-                .heightIn(max = watchPagePanelMaxHeight * presentationMotionState.watchPageContentHeightFraction)
-                .graphicsLayer {
-                    alpha = presentationMotionState.watchPageContentAlpha
-                    translationY = presentationMotionState.watchPageContentTranslationYPx
-                },
+            modifier = (if (showPortraitWatchPage && presentationDragUpdate == null) {
+                Modifier.fillMaxWidth().weight(1f)
+            } else {
+                Modifier.heightIn(max = watchPagePanelMaxHeight * presentationMotionState.watchPageContentHeightFraction)
+            }).graphicsLayer {
+                alpha = presentationMotionState.watchPageContentAlpha
+                translationY = presentationMotionState.watchPageContentTranslationYPx
+            },
             )
         }
         }

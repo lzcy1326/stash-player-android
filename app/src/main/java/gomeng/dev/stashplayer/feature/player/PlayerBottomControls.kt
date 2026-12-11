@@ -1,5 +1,6 @@
 package gomeng.dev.stashplayer.feature.player
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -24,22 +26,22 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
-import androidx.compose.material.icons.outlined.ScreenRotation
 import androidx.compose.material.icons.outlined.Bookmarks
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Favorite
 import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.outlined.LockOpen
+import androidx.compose.material.icons.outlined.Fullscreen
+import androidx.compose.material.icons.outlined.FullscreenExit
 import androidx.compose.material.icons.outlined.LocalOffer
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.Pause
-import androidx.compose.material.icons.outlined.PictureInPictureAlt
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.SkipNext
-import androidx.compose.material.icons.outlined.SkipPrevious
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -61,6 +63,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
@@ -70,8 +73,11 @@ import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import gomeng.dev.stashplayer.core.model.SimilarSceneRecommendation
 import gomeng.dev.stashplayer.core.model.SimilarVideosLayoutContext
 import gomeng.dev.stashplayer.core.model.SimilarVideosRecommendationSource
@@ -95,10 +101,13 @@ import gomeng.dev.stashplayer.core.player.PlayerInfoDrawerSeekRowUiState
 import gomeng.dev.stashplayer.core.player.PlayerInfoDrawerState
 import gomeng.dev.stashplayer.core.player.PlayerWatchPageController
 import gomeng.dev.stashplayer.core.player.buildPlayerExpandedStashActionRowItems
+import gomeng.dev.stashplayer.core.player.buildPlayerPlaybackSpeedQuickOptions
 import gomeng.dev.stashplayer.core.player.formatPlayerPosition
-import gomeng.dev.stashplayer.core.player.playerLockButtonContentDescription
+import gomeng.dev.stashplayer.core.player.playerPlaybackSpeedLabel
+import gomeng.dev.stashplayer.core.player.playerPlaybackSpeedOptionsContentDescription
 import gomeng.dev.stashplayer.core.ui.components.SimilarVideosSection
 import gomeng.dev.stashplayer.core.ui.components.ReusablePlayerSeekRow
+import gomeng.dev.stashplayer.core.ui.components.ReusableThinPlayerSeekBar
 import gomeng.dev.stashplayer.core.ui.designsystem.StashAlpha
 import gomeng.dev.stashplayer.core.ui.designsystem.StashColors
 import gomeng.dev.stashplayer.core.ui.designsystem.StashMetadataBadge
@@ -119,7 +128,9 @@ fun PlayerBottomControls(
     transportState: PlayerOverlayTransportUiState,
     isPlaying: Boolean,
     isLandscape: Boolean,
-    canEnterPictureInPicture: Boolean,
+    isFullscreenOrLandscape: Boolean,
+    playbackSpeed: Float,
+    speedMenuExpanded: Boolean,
     ratingStep: Int,
     ratingMessage: String?,
     ratingUpdating: Boolean,
@@ -134,12 +145,11 @@ fun PlayerBottomControls(
     serverProfile: StashServerProfile?,
     onSliderFractionChange: (Float) -> Unit,
     onSliderChangeFinished: () -> Unit,
-    onPreviousTransport: () -> Unit,
     onPlayPause: () -> Unit,
     onNextTransport: () -> Unit,
-    onToggleLock: () -> Unit,
     onToggleScreenOrientation: () -> Unit,
-    onEnterPictureInPicture: () -> Unit,
+    onSpeedMenuExpandedChanged: (Boolean) -> Unit,
+    onSelectPlaybackSpeed: (Float) -> Unit,
     onSelectRatingStep: (Int) -> Unit,
     onAddCurrentSceneToQueue: () -> Unit,
     onToggleFavorite: () -> Unit,
@@ -170,26 +180,87 @@ fun PlayerBottomControls(
         sliderEnabled = chrome.seekEnabled,
         sliderFraction = chrome.sliderFraction,
     )
+    if (!isFullscreenOrLandscape) {
+        Row(
+            modifier = modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            Color.Black.copy(alpha = 0f),
+                            Color.Black.copy(alpha = 0.72f),
+                        ),
+                    ),
+                )
+                .padding(horizontal = 8.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(
+                onClick = onPlayPause,
+                modifier = Modifier
+                    .size(36.dp)
+                    .semantics { contentDescription = transportState.playPauseContentDescription },
+            ) {
+                Icon(
+                    imageVector = if (isPlaying) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+            Text(
+                text = formatPlayerPosition(displayedPositionMs),
+                color = Color.White,
+                style = MaterialTheme.typography.labelSmall,
+            )
+            Box(modifier = Modifier.weight(1f)) {
+                ReusableThinPlayerSeekBar(
+                    fraction = seekRowUiState.sliderFraction,
+                    enabled = seekRowUiState.sliderEnabled,
+                    visualPolicy = chrome.seekBarVisualPolicy,
+                    onFractionChange = onSliderFractionChange,
+                    onChangeFinished = onSliderChangeFinished,
+                )
+            }
+            Text(
+                text = formatPlayerPosition(durationMs),
+                color = Color.White.copy(alpha = 0.85f),
+                style = MaterialTheme.typography.labelSmall,
+            )
+            IconButton(
+                onClick = onToggleScreenOrientation,
+                modifier = Modifier
+                    .size(36.dp)
+                    .semantics { contentDescription = stashString(R.string.player_switch_to_landscape) },
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Fullscreen,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+        }
+        return
+    }
+
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(horizontal = StashPlayerYoutubeVisualTokens.BottomSheetHorizontalInsetDp.dp)
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
                         Color.Black.copy(alpha = 0f),
-                        Color.Black.copy(alpha = 0.52f),
-                        Color.Black.copy(alpha = 0.82f),
+                        Color.Black.copy(alpha = 0.56f),
+                        Color.Black.copy(alpha = 0.86f),
                     ),
                 ),
             )
-            .padding(
-                start = StashPlayerYoutubeVisualTokens.BottomSheetContentInsetDp.dp,
-                end = StashPlayerYoutubeVisualTokens.BottomSheetContentInsetDp.dp,
-                bottom = StashPlayerYoutubeVisualTokens.BottomSheetContentInsetDp.dp,
-            ),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+            .navigationBarsPadding()
+            .displayCutoutPadding()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         ReusablePlayerSeekRow(
             displayedPositionMs = displayedPositionMs,
@@ -201,109 +272,158 @@ fun PlayerBottomControls(
             onSliderChangeFinished = onSliderChangeFinished,
         )
         if (chrome.sectionOrder.contains(PlayerFullscreenBottomChromeSection.CompactTransport)) {
-            PlayerFullscreenScreenshotStyleActionRow(
+            PlayerLandscapeActionRow(
                 state = transportState,
                 isPlaying = isPlaying,
-                onPreviousTransport = onPreviousTransport,
+                isLandscape = isLandscape,
+                playbackSpeed = playbackSpeed,
+                speedMenuExpanded = speedMenuExpanded,
                 onPlayPause = onPlayPause,
                 onNextTransport = onNextTransport,
-                onToggleLock = onToggleLock,
-                isLandscape = isLandscape,
+                onSpeedMenuExpandedChanged = onSpeedMenuExpandedChanged,
+                onSelectPlaybackSpeed = onSelectPlaybackSpeed,
                 onToggleScreenOrientation = onToggleScreenOrientation,
-                canEnterPictureInPicture = canEnterPictureInPicture,
-                onEnterPictureInPicture = onEnterPictureInPicture,
             )
         }
     }
 }
 
 @Composable
-private fun PlayerFullscreenScreenshotStyleActionRow(
+private fun PlayerLandscapeActionRow(
     state: PlayerOverlayTransportUiState,
     isPlaying: Boolean,
-    onPreviousTransport: () -> Unit,
+    isLandscape: Boolean,
+    playbackSpeed: Float,
+    speedMenuExpanded: Boolean,
     onPlayPause: () -> Unit,
     onNextTransport: () -> Unit,
-    onToggleLock: () -> Unit,
-    isLandscape: Boolean,
+    onSpeedMenuExpandedChanged: (Boolean) -> Unit,
+    onSelectPlaybackSpeed: (Float) -> Unit,
     onToggleScreenOrientation: () -> Unit,
-    canEnterPictureInPicture: Boolean,
-    onEnterPictureInPicture: () -> Unit,
 ) {
+    val density = LocalDensity.current
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        PlayerFullscreenCompactTransportButton(
-            onClick = onToggleLock,
-            contentDescription = playerLockButtonContentDescription(locked = false),
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                Icons.Outlined.LockOpen,
-                contentDescription = null,
-                tint = Color.White.copy(alpha = 0.92f),
-                modifier = Modifier.size(22.dp),
-            )
-        }
-        PlayerFullscreenCompactTransportButton(
-            onClick = onPreviousTransport,
-            contentDescription = state.previousContentDescription,
-        ) {
-            Icon(
-                Icons.Outlined.SkipPrevious,
-                contentDescription = null,
-                tint = Color.White.copy(alpha = 0.92f),
-                modifier = Modifier.size(22.dp),
-            )
-        }
-        PlayerFullscreenCompactTransportButton(
-            onClick = onPlayPause,
-            contentDescription = state.playPauseContentDescription,
-            emphasized = true,
-        ) {
-            Icon(
-                imageVector = if (isPlaying) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(26.dp),
-            )
-        }
-        PlayerFullscreenCompactTransportButton(
-            onClick = onNextTransport,
-            contentDescription = state.nextContentDescription,
-            enabled = state.nextEnabled,
-        ) {
-            Icon(
-                Icons.Outlined.SkipNext,
-                contentDescription = null,
-                tint = Color.White.copy(alpha = if (state.nextEnabled) 0.92f else 0.38f),
-                modifier = Modifier.size(22.dp),
-            )
-        }
-        if (canEnterPictureInPicture) {
             PlayerFullscreenCompactTransportButton(
-                onClick = onEnterPictureInPicture,
-                contentDescription = stashString(R.string.player_pip_button_content_description),
+                onClick = onPlayPause,
+                contentDescription = state.playPauseContentDescription,
+                emphasized = true,
             ) {
                 Icon(
-                    Icons.Outlined.PictureInPictureAlt,
+                    imageVector = if (isPlaying) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(26.dp),
+                )
+            }
+            PlayerFullscreenCompactTransportButton(
+                onClick = onNextTransport,
+                contentDescription = state.nextContentDescription,
+                enabled = state.nextEnabled,
+            ) {
+                Icon(
+                    Icons.Outlined.SkipNext,
+                    contentDescription = null,
+                    tint = Color.White.copy(alpha = if (state.nextEnabled) 0.92f else 0.38f),
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+        }
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box {
+                Surface(
+                    onClick = { onSpeedMenuExpandedChanged(!speedMenuExpanded) },
+                    shape = RoundedCornerShape(18.dp),
+                    color = Color.Black.copy(alpha = 0.28f),
+                    border = BorderStroke(
+                        width = 1.dp,
+                        color = if (speedMenuExpanded) StashColors.Primary else Color.White.copy(alpha = 0.24f),
+                    ),
+                    modifier = Modifier
+                        .heightIn(min = 38.dp)
+                        .semantics { contentDescription = playerPlaybackSpeedOptionsContentDescription(playbackSpeed) },
+                ) {
+                    Text(
+                        text = playerPlaybackSpeedLabel(playbackSpeed),
+                        color = if (playbackSpeed != 1f) StashColors.Primary else Color.White,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                    )
+                }
+                if (speedMenuExpanded) {
+                    Popup(
+                        alignment = Alignment.BottomEnd,
+                        offset = IntOffset(0, -with(density) { 46.dp.roundToPx() }),
+                        onDismissRequest = { onSpeedMenuExpandedChanged(false) },
+                        properties = PopupProperties(focusable = true),
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = Color(0xEB14161D),
+                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
+                            shadowElevation = 8.dp,
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .widthIn(min = 136.dp)
+                                    .padding(vertical = 6.dp),
+                            ) {
+                                buildPlayerPlaybackSpeedQuickOptions(playbackSpeed).forEach { option ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable {
+                                                onSelectPlaybackSpeed(option.speed)
+                                                onSpeedMenuExpandedChanged(false)
+                                            }
+                                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            text = option.label,
+                                            color = if (option.selected) StashColors.Primary else Color.White,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = if (option.selected) FontWeight.SemiBold else FontWeight.Normal,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        if (option.selected) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Check,
+                                                contentDescription = null,
+                                                tint = StashColors.Primary,
+                                                modifier = Modifier.size(16.dp),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            PlayerFullscreenCompactTransportButton(
+                onClick = onToggleScreenOrientation,
+                contentDescription = stashString(if (isLandscape) R.string.player_switch_to_portrait else R.string.player_switch_to_landscape),
+            ) {
+                Icon(
+                    if (isLandscape) Icons.Outlined.FullscreenExit else Icons.Outlined.Fullscreen,
                     contentDescription = null,
                     tint = Color.White.copy(alpha = 0.92f),
                     modifier = Modifier.size(22.dp),
                 )
             }
-        }
-        PlayerFullscreenCompactTransportButton(
-            onClick = onToggleScreenOrientation,
-            contentDescription = stashString(if (isLandscape) R.string.player_switch_to_portrait else R.string.player_switch_to_landscape),
-        ) {
-            Icon(
-                Icons.Outlined.ScreenRotation,
-                contentDescription = null,
-                tint = Color.White.copy(alpha = 0.92f),
-                modifier = Modifier.size(22.dp),
-            )
         }
     }
 }

@@ -24,6 +24,7 @@ data class PlayerOverlayState(
     val title: String,
     val controlsVisible: Boolean,
     val locked: Boolean,
+    val showUnlockControl: Boolean = false,
     val isPlaying: Boolean,
     val positionMs: Long,
     val durationMs: Long,

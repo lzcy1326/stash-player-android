@@ -2,16 +2,24 @@ package gomeng.dev.stashplayer.feature.player
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.LockOpen
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalContext
 import coil.ImageLoader
@@ -57,6 +65,7 @@ import gomeng.dev.stashplayer.core.player.PlayerStreamPreferenceOption
 import gomeng.dev.stashplayer.core.player.PlayerStreamSourceOption
 import gomeng.dev.stashplayer.core.player.PlayerSeekPreviewTimelineUiState
 import gomeng.dev.stashplayer.core.player.buildPlayerSeekPreviewTimelineUiState
+import gomeng.dev.stashplayer.core.player.playerLockButtonContentDescription
 import gomeng.dev.stashplayer.core.player.resolvePlayerBackAction
 import gomeng.dev.stashplayer.core.player.resolvePlayerOverlayTransportUiState
 import gomeng.dev.stashplayer.core.player.resolvePlayerOverlayVisibilityPolicy
@@ -77,6 +86,7 @@ fun PlayerOverlay(
         title = state.title,
         controlsVisible = state.controlsVisible,
         locked = state.locked,
+        showUnlockControl = state.showUnlockControl,
         isPlaying = state.isPlaying,
         positionMs = state.positionMs,
         durationMs = state.durationMs,
@@ -160,6 +170,7 @@ fun PlayerOverlay(
     title: String,
     controlsVisible: Boolean,
     locked: Boolean,
+    showUnlockControl: Boolean,
     isPlaying: Boolean,
     positionMs: Long,
     durationMs: Long,
@@ -250,7 +261,18 @@ fun PlayerOverlay(
     var sliderPreviewFraction by remember { mutableFloatStateOf(0f) }
     var activePlaybackOptionSheet by remember { mutableStateOf<PlayerSeparatedPlaybackOptionSheet?>(null) }
     var introSkipSheetOpen by remember { mutableStateOf(false) }
-    val playbackOptionsOpen = activePlaybackOptionSheet != null || introSkipSheetOpen
+    var overflowMenuOpen by remember { mutableStateOf(false) }
+    var speedMenuOpen by remember { mutableStateOf(false) }
+    val isFullscreenOrLandscape = isLandscape || fullscreenPlayerActive
+    LaunchedEffect(controlsVisible, locked, isFullscreenOrLandscape) {
+        if (!controlsVisible || locked || !isFullscreenOrLandscape) {
+            speedMenuOpen = false
+        }
+        if (!controlsVisible || locked) {
+            overflowMenuOpen = false
+        }
+    }
+    val playbackOptionsOpen = activePlaybackOptionSheet != null || introSkipSheetOpen || overflowMenuOpen || speedMenuOpen
     val displayedPositionMs = when {
         sliderDragging && durationMs > 0L -> (sliderPreviewFraction * durationMs).roundToLong()
         seekPreview != null && durationMs > 0L -> seekPreview.targetPositionMs.coerceIn(0L, durationMs)
@@ -311,6 +333,8 @@ fun PlayerOverlay(
             PlayerBackAction.DismissPlaybackOptions -> {
                 activePlaybackOptionSheet = null
                 introSkipSheetOpen = false
+                overflowMenuOpen = false
+                speedMenuOpen = false
             }
             PlayerBackAction.DismissPlaylistDrawer -> Unit
             PlayerBackAction.DismissDebugSurface,
@@ -320,7 +344,7 @@ fun PlayerOverlay(
     }
 
     Box(modifier = modifier) {
-        if (visibilityPolicy.showTopControls || visibilityPolicy.showUnlockOnly) {
+        if (visibilityPolicy.showTopControls) {
             Box(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
@@ -335,30 +359,43 @@ fun PlayerOverlay(
                         ),
                     ),
             )
-        }
-
-        if (visibilityPolicy.showTopControls) {
             PlayerTopControls(
                 title = title,
+                showTitle = isFullscreenOrLandscape,
+                applyStatusBarsPadding = isFullscreenOrLandscape,
                 playlistItemCount = playlistItems.size,
-                playbackSpeed = playbackSpeed,
                 shuffleEnabled = shuffleEnabled,
                 canShuffleQueue = canShuffleQueue,
                 quickActions = if (visibilityPolicy.showQuickActions) quickActions else emptyList(),
                 fullscreenPlayerActive = fullscreenPlayerActive,
-                showFullscreenToggle = showFullscreenToggle,
-                onToggleFullscreenPlayer = onToggleFullscreenPlayer,
                 onOpenStreamOptions = { activePlaybackOptionSheet = PlayerSeparatedPlaybackOptionSheet.Stream },
-                onOpenSpeedOptions = { activePlaybackOptionSheet = PlayerSeparatedPlaybackOptionSheet.Speed },
                 onTogglePlaybackMode = onSelectShuffleEnabled,
                 onOpenPlaylistDrawer = onOpenPlaylistDrawer,
                 onExitPlayer = onExitPlayer,
                 onAddCurrentSceneToQueue = onAddCurrentSceneToQueue,
                 onToggleFavorite = onToggleFavorite,
                 onToggleWatchLater = onToggleWatchLater,
+                onOverflowMenuExpandedChanged = { overflowMenuOpen = it },
             )
-        } else if (visibilityPolicy.showUnlockOnly) {
-            PlayerLockedTopControls(onToggleLock = onToggleLock)
+        }
+
+        if ((isFullscreenOrLandscape && visibilityPolicy.showBottomControls && !locked) || (locked && showUnlockControl)) {
+            IconButton(
+                onClick = onToggleLock,
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .displayCutoutPadding()
+                    .padding(start = 16.dp)
+                    .size(44.dp)
+                    .background(Color.Black.copy(alpha = 0.42f), CircleShape)
+                    .border(1.dp, StashColors.PlayerChromeBorder, CircleShape),
+            ) {
+                Icon(
+                    imageVector = if (locked) Icons.Outlined.Lock else Icons.Outlined.LockOpen,
+                    contentDescription = playerLockButtonContentDescription(locked = locked),
+                    tint = if (locked) StashColors.Primary else Color.White,
+                )
+            }
         }
 
         if (!visibilityPolicy.showUnlockOnly) {
@@ -374,17 +411,6 @@ fun PlayerOverlay(
                 onTryAlternateSource = onTryAlternateSource,
                 onOpenNextScene = onNextTransport,
                 onOpenSettings = onOpenSettings,
-                modifier = Modifier.align(Alignment.Center),
-            )
-        }
-
-        if (transportState.visible) {
-            PlayerOverlayTransportControls(
-                state = transportState,
-                isPlaying = isPlaying,
-                onPreviousTransport = onPreviousTransport,
-                onPlayPause = onPlayPause,
-                onNextTransport = onNextTransport,
                 modifier = Modifier.align(Alignment.Center),
             )
         }
@@ -419,7 +445,9 @@ fun PlayerOverlay(
                 transportState = transportState,
                 isPlaying = isPlaying,
                 isLandscape = isLandscape,
-                canEnterPictureInPicture = canEnterPictureInPicture,
+                isFullscreenOrLandscape = isFullscreenOrLandscape,
+                playbackSpeed = playbackSpeed,
+                speedMenuExpanded = speedMenuOpen,
                 ratingStep = ratingStep,
                 ratingMessage = ratingMessage,
                 ratingUpdating = ratingUpdating,
@@ -452,12 +480,11 @@ fun PlayerOverlay(
                     sliderDragging = false
                     onSeekPreview(null)
                 },
-                onPreviousTransport = onPreviousTransport,
                 onPlayPause = onPlayPause,
                 onNextTransport = onNextTransport,
-                onToggleLock = onToggleLock,
                 onToggleScreenOrientation = onToggleScreenOrientation,
-                onEnterPictureInPicture = onEnterPictureInPicture,
+                onSpeedMenuExpandedChanged = { speedMenuOpen = it },
+                onSelectPlaybackSpeed = onSelectPlaybackSpeed,
                 onSelectRatingStep = onSelectRatingStep,
                 onAddCurrentSceneToQueue = onAddCurrentSceneToQueue,
                 onToggleFavorite = onToggleFavorite,
