@@ -8,7 +8,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -84,7 +83,6 @@ import gomeng.dev.stashplayer.core.player.resolvePlayerBackAction
 import gomeng.dev.stashplayer.core.player.resolvePlayerOverlayTransportUiState
 import gomeng.dev.stashplayer.core.player.resolvePlayerOverlayVisibilityPolicy
 import gomeng.dev.stashplayer.core.player.shouldShowPlaybackStatusOverlay
-import gomeng.dev.stashplayer.core.ui.designsystem.StashAlpha
 import gomeng.dev.stashplayer.core.ui.designsystem.StashColors
 import gomeng.dev.stashplayer.core.ui.designsystem.StashPlayerYoutubeVisualTokens
 import gomeng.dev.stashplayer.core.ui.designsystem.StashRadii
@@ -671,64 +669,48 @@ private fun PlayerSeekPreviewTimelineCard(
     showProgress: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
-        modifier = modifier
-            .widthIn(max = 260.dp)
-            .fillMaxWidth()
-            .semantics {
-                contentDescription = state.contentDescription
-            },
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
-        color = StashColors.ScrimStrong.copy(alpha = StashAlpha.PlayerHudSurface),
-        contentColor = StashColors.TextPrimary,
-        border = androidx.compose.foundation.BorderStroke(1.dp, StashColors.PlayerChromeBorder),
+    Column(
+        modifier = modifier.semantics {
+            contentDescription = state.contentDescription
+        },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically,
+        frame?.let {
+            val shape = RoundedCornerShape(8.dp)
+            Box(
+                modifier = Modifier
+                    .size(144.dp, 81.dp)
+                    .clip(shape)
+                    .border(1.dp, Color.White.copy(alpha = 0.28f), shape),
             ) {
-                frame?.let {
-                    PlayerSpriteThumbnail(it, serverProfile, imageLoader, Modifier.size(144.dp, 81.dp))
-                }
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Text(
-                        text = state.targetLabel,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = StashColors.TextPrimary,
-                    )
-                    Text(
-                        text = state.deltaLabel,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Medium,
-                        color = StashColors.Primary,
-                    )
-                }
+                PlayerSpriteThumbnail(it, serverProfile, imageLoader, Modifier.fillMaxSize())
             }
-            if (showProgress) {
+        }
+        Text(
+            text = state.targetLabel,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = Color.White,
+            modifier = Modifier
+                .background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(6.dp))
+                .padding(horizontal = 8.dp, vertical = 2.dp),
+        )
+        if (showProgress) {
+            Box(
+                modifier = Modifier
+                    .width(144.dp)
+                    .height(3.dp)
+                    .clip(RoundedCornerShape(StashRadii.Pill))
+                    .background(Color.White.copy(alpha = 0.28f)),
+            ) {
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .height(5.dp)
-                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(StashRadii.Pill))
-                        .background(Color.White.copy(alpha = 0.22f)),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(state.targetFraction)
-                            .height(5.dp)
-                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(StashRadii.Pill))
-                            .background(StashColors.Primary),
-                    )
-                }
+                        .fillMaxWidth(state.targetFraction)
+                        .height(3.dp)
+                        .clip(RoundedCornerShape(StashRadii.Pill))
+                        .background(StashColors.Primary),
+                )
             }
         }
     }
