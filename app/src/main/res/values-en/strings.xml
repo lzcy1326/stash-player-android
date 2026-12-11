@@ -1306,4 +1306,6 @@
     <string name="player_intro_skip_decrease">Decrease by 1 second</string>
     <string name="player_intro_skip_increase">Increase by 1 second</string>
     <string name="player_intro_skip_save_failed">Could not save. Try again.</string>
+    <string name="player_speed_normal">Normal</string>
+    <string name="player_speed_normal_option">1.0x (Normal)</string>
 </resources>

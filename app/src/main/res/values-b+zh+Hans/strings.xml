@@ -1305,4 +1305,6 @@
     <string name="player_intro_skip_decrease">减少 1 秒</string>
     <string name="player_intro_skip_increase">增加 1 秒</string>
     <string name="player_intro_skip_save_failed">保存失败，请重试。</string>
+    <string name="player_speed_normal">原速</string>
+    <string name="player_speed_normal_option">1.0x (原速)</string>
 </resources>

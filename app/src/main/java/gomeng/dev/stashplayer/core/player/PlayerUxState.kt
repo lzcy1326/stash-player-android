@@ -209,26 +209,38 @@ fun togglePlayerLockState(currentlyLocked: Boolean): PlayerLockToggleResult =
 
 fun playerLockedTouchHint(): String = stashString(R.string.auto_kr_0275)
 
+val PLAYER_PLAYBACK_SPEED_OPTIONS: List<Float> = listOf(2.0f, 1.5f, 1.0f, 0.5f)
+
 fun buildPlayerPlaybackSpeedQuickOptions(currentSpeed: Float): List<PlayerPlaybackSpeedQuickOption> =
-    listOf(0.5f, 1f, 1.25f, 1.5f, 2f).map { speed ->
+    PLAYER_PLAYBACK_SPEED_OPTIONS.map { speed ->
         PlayerPlaybackSpeedQuickOption(
             speed = speed,
-            label = playerPlaybackSpeedLabel(speed),
+            label = playerPlaybackSpeedMenuLabel(speed),
             selected = speed == currentSpeed,
         )
     }
 
 fun playerPlaybackSpeedLabel(speed: Float): String = if (speed == 1f) {
-    stashString(R.string.auto_kr_0276)
+    stashString(R.string.player_speed_normal)
+} else {
+    "${formatPlayerPlaybackSpeed(speed)}x"
+}
+
+fun playerPlaybackSpeedMenuLabel(speed: Float): String = if (speed == 1f) {
+    stashString(R.string.player_speed_normal_option)
 } else {
     "${formatPlayerPlaybackSpeed(speed)}x"
 }
 
 fun playerPlaybackSpeedHudText(speed: Float): String = stashString(R.string.auto_kr_0277, formatPlayerPlaybackSpeed(speed))
 
-private fun formatPlayerPlaybackSpeed(speed: Float): String {
-    val roundedInt = speed.toInt()
-    return if (speed == roundedInt.toFloat()) roundedInt.toString() else speed.toString()
+internal fun formatPlayerPlaybackSpeed(speed: Float): String {
+    val tenths = speed * 10f
+    return if (tenths % 1f == 0f) {
+        String.format(java.util.Locale.US, "%.1f", speed)
+    } else {
+        speed.toString()
+    }
 }
 
 fun buildPlayerAspectRatioQuickOptions(selectedMode: AspectRatioMode): List<PlayerAspectRatioQuickOption> =

@@ -1307,5 +1307,7 @@
     <string name="player_intro_skip_decrease">1초 줄이기</string>
     <string name="player_intro_skip_increase">1초 늘리기</string>
     <string name="player_intro_skip_save_failed">저장하지 못했습니다. 다시 시도하세요.</string>
+    <string name="player_speed_normal">원본</string>
+    <string name="player_speed_normal_option">1.0x (원본)</string>
 </resources>
 

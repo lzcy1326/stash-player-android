@@ -91,4 +91,6 @@
     <string name="tv_sort_random">Random</string>
     <string name="tv_detail_mutation_failed">Could not save change. Try again.</string>
     <string name="tv_update_allow_install">Allow app installs</string>
+    <string name="tv_speed_normal">Normal</string>
+    <string name="tv_speed_normal_option">1.0x (Normal)</string>
 </resources>
