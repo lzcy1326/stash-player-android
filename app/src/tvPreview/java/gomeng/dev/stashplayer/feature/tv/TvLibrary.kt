@@ -30,6 +30,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -127,6 +128,7 @@ internal fun TvLibrary(
     var failed by remember(scope) { mutableStateOf(false) }
     var selected by remember { mutableStateOf<SceneCardModel?>(null) }
     var playing by remember { mutableStateOf(false) }
+    var playbackSpeed by remember { mutableFloatStateOf(1f) }
     var focusScene by remember { mutableStateOf<String?>(null) }
     var highlightedScene by remember { mutableStateOf<String?>(null) }
     var focusedSceneId by remember(scope) { mutableStateOf<String?>(null) }
@@ -263,6 +265,8 @@ internal fun TvLibrary(
                     profile = profile,
                     scene = video,
                     nextScene = nextScene,
+                    initialPlaybackSpeed = playbackSpeed,
+                    onPlaybackSpeedChange = { playbackSpeed = it },
                     onSwitchScene = { next ->
                         selected = next
                         playing = true

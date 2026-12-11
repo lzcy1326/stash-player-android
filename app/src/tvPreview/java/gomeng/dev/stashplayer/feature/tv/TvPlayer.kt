@@ -4,17 +4,21 @@ import android.view.KeyEvent
 import android.os.SystemClock
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -57,8 +61,10 @@ import gomeng.dev.stashplayer.core.network.StashStream
 import gomeng.dev.stashplayer.core.network.buildSimilarScenesRepository
 import gomeng.dev.stashplayer.core.network.findStashSpriteAtTime
 import gomeng.dev.stashplayer.core.player.AspectRatioMode
+import gomeng.dev.stashplayer.core.player.PLAYER_PLAYBACK_SPEED_OPTIONS
 import gomeng.dev.stashplayer.core.player.PlaybackEndAction
 import gomeng.dev.stashplayer.core.player.StashPlayerController
+import gomeng.dev.stashplayer.core.player.formatPlayerPlaybackSpeed
 import gomeng.dev.stashplayer.core.player.formatPlayerPosition
 import gomeng.dev.stashplayer.core.player.TV_HOLD_THRESHOLD_MS
 import gomeng.dev.stashplayer.core.player.TV_REPEAT_WINDOW_MS
@@ -76,16 +82,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import okhttp3.OkHttpClient
 
-private val TV_PLAYBACK_SPEEDS = listOf(1f, 1.25f, 1.5f, 2f, 0.5f)
-
-private fun formatTvPlaybackSpeed(speed: Float): String = when (speed) {
-    0.5f -> "0.5x"
-    1f -> "1x"
-    1.25f -> "1.25x"
-    1.5f -> "1.5x"
-    2f -> "2x"
-    else -> "${speed}x"
-}
+private const val TV_CONTROLS_AUTO_HIDE_MS = 5_000L
 
 @Composable
 internal fun TvPlayer(
@@ -93,6 +90,8 @@ internal fun TvPlayer(
     profile: StashServerProfile,
     scene: SceneCardModel,
     nextScene: SceneCardModel? = null,
+    initialPlaybackSpeed: Float = 1f,
+    onPlaybackSpeedChange: (Float) -> Unit = {},
     onSwitchScene: ((SceneCardModel) -> Unit)? = null,
     onClose: () -> Unit,
 ) {
@@ -112,9 +111,14 @@ internal fun TvPlayer(
     val saveMutex = remember { Mutex() }
     val surfaceFocus = remember { FocusRequester() }
     val controlsFocus = remember { FocusRequester() }
+    val speedButtonFocus = remember { FocusRequester() }
+    val speedOptionFocuses = remember { List(PLAYER_PLAYBACK_SPEED_OPTIONS.size) { FocusRequester() } }
     var stream by remember { mutableStateOf<StashStream?>(null) }
     var candidate by remember { mutableStateOf<ResolvedStashStreamCandidate?>(null) }
     var controlsVisible by remember { mutableStateOf(false) }
+    var speedMenuOpen by remember { mutableStateOf(false) }
+    var wasSpeedMenuOpen by remember { mutableStateOf(false) }
+    var lastControlInteractionAt by remember { mutableLongStateOf(SystemClock.uptimeMillis()) }
     var loadFailed by remember { mutableStateOf(false) }
     var playbackError by remember { mutableStateOf<String?>(null) }
     var request by remember { mutableIntStateOf(0) }
@@ -126,7 +130,7 @@ internal fun TvPlayer(
     var loadedOnce by remember { mutableStateOf(false) }
     var playbackEnded by remember(scene.id) { mutableStateOf(false) }
     var endedHandled by remember(scene.id) { mutableStateOf(false) }
-    var playbackSpeed by remember { mutableFloatStateOf(1f) }
+    var playbackSpeed by remember { mutableFloatStateOf(initialPlaybackSpeed) }
     var aspectRatioMode by remember { mutableStateOf(AspectRatioMode.Fit) }
     var showHint by remember { mutableStateOf(true) }
     var closing by remember { mutableStateOf(false) }
@@ -245,10 +249,12 @@ internal fun TvPlayer(
         prepare(media, next, player.currentPosition.coerceAtLeast(0L), autoplay = playbackError != null || playRequested)
     }
 
-    fun cyclePlaybackSpeed() {
-        val next = TV_PLAYBACK_SPEEDS[(TV_PLAYBACK_SPEEDS.indexOf(playbackSpeed) + 1) % TV_PLAYBACK_SPEEDS.size]
-        playbackSpeed = next
-        controller.setPlaybackSpeed(next)
+    fun selectPlaybackSpeed(speed: Float) {
+        playbackSpeed = speed
+        controller.setPlaybackSpeed(speed)
+        onPlaybackSpeedChange(speed)
+        speedMenuOpen = false
+        lastControlInteractionAt = SystemClock.uptimeMillis()
     }
 
     LaunchedEffect(request, resumePlaybackEnabled, introSkipSeconds) {
@@ -359,21 +365,59 @@ internal fun TvPlayer(
 
     val showControls = (controlsVisible && !scrubbing) || hasError
     LaunchedEffect(showControls, hasError) {
-        if (showControls) controlsFocus.requestFocus() else surfaceFocus.requestFocus()
+        if (showControls) {
+            lastControlInteractionAt = SystemClock.uptimeMillis()
+            if (!speedMenuOpen) controlsFocus.requestFocus()
+        } else {
+            speedMenuOpen = false
+            wasSpeedMenuOpen = false
+            surfaceFocus.requestFocus()
+        }
+    }
+    LaunchedEffect(speedMenuOpen, showControls, hasError) {
+        if (speedMenuOpen && showControls && !hasError) {
+            wasSpeedMenuOpen = true
+            val selectedIndex = PLAYER_PLAYBACK_SPEED_OPTIONS.indexOf(playbackSpeed).coerceAtLeast(0)
+            speedOptionFocuses[selectedIndex].requestFocus()
+        } else if (!speedMenuOpen && wasSpeedMenuOpen && showControls && !hasError) {
+            wasSpeedMenuOpen = false
+            speedButtonFocus.requestFocus()
+        }
+    }
+    LaunchedEffect(controlsVisible, playRequested, speedMenuOpen, hasError, lastControlInteractionAt) {
+        if (!controlsVisible || !playRequested || speedMenuOpen || hasError) return@LaunchedEffect
+        delay(TV_CONTROLS_AUTO_HIDE_MS)
+        if (SystemClock.uptimeMillis() - lastControlInteractionAt >= TV_CONTROLS_AUTO_HIDE_MS) {
+            controlsVisible = false
+        }
     }
     BackHandler {
-        if (scrubbing || heldDirection != 0) cancelScrub(resume = true)
-        else if (controlsVisible && !hasError) controlsVisible = false else closePlayer()
+        if (speedMenuOpen) {
+            speedMenuOpen = false
+            lastControlInteractionAt = SystemClock.uptimeMillis()
+        } else if (scrubbing || heldDirection != 0) {
+            cancelScrub(resume = true)
+        } else if (controlsVisible && !hasError) {
+            controlsVisible = false
+        } else {
+            closePlayer()
+        }
     }
 
     Box(
         Modifier.fillMaxSize().background(Color.Black).onPreviewKeyEvent { event ->
             val native = event.nativeKeyEvent
             val code = native.keyCode
+            if (showControls) {
+                lastControlInteractionAt = SystemClock.uptimeMillis()
+            }
             val direction = when (code) {
                 KeyEvent.KEYCODE_DPAD_LEFT -> -1
                 KeyEvent.KEYCODE_DPAD_RIGHT -> 1
                 else -> 0
+            }
+            if (speedMenuOpen && direction != 0) {
+                return@onPreviewKeyEvent true
             }
             if (direction != 0 && !closing && !hasError) {
                 when (native.action) {
@@ -440,8 +484,10 @@ internal fun TvPlayer(
                 code == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> ({ seek(10_000) })
                 showControls -> null
                 code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER -> ::togglePlayback
-                code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN ->
-                    ({ controlsVisible = true })
+                code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN -> ({
+                    lastControlInteractionAt = SystemClock.uptimeMillis()
+                    controlsVisible = true
+                })
                 else -> null
             }
             if (action != null && event.nativeKeyEvent.action == KeyEvent.ACTION_UP) action()
@@ -495,7 +541,11 @@ internal fun TvPlayer(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Text("${formatPlayerPosition(position)} / ${formatPlayerPosition(duration)}")
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     TvButton(
                         stringResource(if (playRequested) R.string.tv_pause else R.string.tv_play),
                         ::togglePlayback,
@@ -503,10 +553,6 @@ internal fun TvPlayer(
                     )
                     TvButton(stringResource(R.string.tv_rewind), { seek(-10_000) })
                     TvButton(stringResource(R.string.tv_forward), { seek(10_000) })
-                    TvButton(
-                        stringResource(R.string.tv_speed_button, formatTvPlaybackSpeed(playbackSpeed)),
-                        ::cyclePlaybackSpeed,
-                    )
                     TvButton(
                         stringResource(
                             when (aspectRatioMode) {
@@ -521,6 +567,49 @@ internal fun TvPlayer(
                         TvButton(stringResource(R.string.tv_switch_stream), ::switchStream)
                     }
                     TvButton(stringResource(R.string.tv_back), ::closePlayer)
+                    Spacer(Modifier.weight(1f))
+                    val speedButtonLabel = if (playbackSpeed == 1f) {
+                        stringResource(R.string.tv_speed_normal)
+                    } else {
+                        "${formatPlayerPlaybackSpeed(playbackSpeed)}x"
+                    }
+                    TvButton(
+                        speedButtonLabel,
+                        onClick = {
+                            speedMenuOpen = !speedMenuOpen
+                            lastControlInteractionAt = SystemClock.uptimeMillis()
+                        },
+                        modifier = Modifier.focusRequester(speedButtonFocus),
+                    )
+                }
+            }
+        }
+        if (showControls && !hasError && speedMenuOpen) {
+            Surface(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 42.dp, bottom = 148.dp),
+                shape = RoundedCornerShape(12.dp),
+                color = Color(0xF2181B24),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
+            ) {
+                Column(
+                    modifier = Modifier.padding(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    PLAYER_PLAYBACK_SPEED_OPTIONS.forEachIndexed { index, speed ->
+                        val selected = speed == playbackSpeed
+                        val optionLabel = if (speed == 1f) {
+                            stringResource(R.string.tv_speed_normal_option)
+                        } else {
+                            "${formatPlayerPlaybackSpeed(speed)}x"
+                        }
+                        TvButton(
+                            label = (if (selected) "✓ " else "") + optionLabel,
+                            onClick = { selectPlaybackSpeed(speed) },
+                            modifier = Modifier.focusRequester(speedOptionFocuses[index]),
+                        )
+                    }
                 }
             }
         }
