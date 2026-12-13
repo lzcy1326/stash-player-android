@@ -194,8 +194,8 @@ dependencies {
 androidComponents {
     onVariants(selector().withBuildType("tvRelease")) { variant ->
         variant.outputs.forEach { output ->
-            output.versionCode.set(65_010_700)
-            output.versionName.set("1.15.0-lzcy1.7.0")
+            output.versionCode.set(65_010_701)
+            output.versionName.set("1.15.0-lzcy1.7.1")
         }
     }
 }

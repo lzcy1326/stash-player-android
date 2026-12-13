@@ -4,6 +4,11 @@ All notable changes to Stash Android Player are documented here.
 
 When bumping `versionName`, add a new section for the release version and summarize the changes since the previous version. Use the matching section for the GitHub Release notes.
 
+## 电视端 [1.15.0-lzcy1.7.1] - 2026-12-13
+
+- **自动连播增加 5 秒倒计时提示**：播完切集前预查下一集进度，右下角半透明卡片展示下一集标题及预计起播位置（`从 xx:xx 继续` / 跳过片头 / 从头播放）。
+- **支持遥控器取消或从 00:00 重播**：倒计时内可按遥控器选择「立即播放」「从头播放」（严格从 `00:00` 起播）或「取消」/ 返回键终止连播，避免重看旧集时跳过前半段。
+
 ## 手机端 [1.15.0-lzcy1.7.0] - 2026-12-12
 
 - **重构播放器界面布局**：竖屏顶部 16:9 悬浮紧凑控制条（播放/暂停、进度条、全屏按钮），移除画中画入口；横屏采用紧凑双行控制栏，左侧中间新增锁定旋转/防误触按钮，播放设置整合至右上角 `···` 菜单，无操作自动隐藏。
