@@ -7,10 +7,10 @@
     "notes": "重构竖横屏播放器布局与右侧窄幅四档倍速面板，快进预览改为透明紧凑样式，长按倍速默认改为 2.0x，并完善电视扫码配对排查提示。"
   },
   "tv": {
-    "versionName": "1.15.0-lzcy1.7.0",
-    "versionCode": 65010700,
-    "apkUrl": "https://github.com/lzcy1326/stash-player-android/releases/download/tv-v1.15.0-lzcy1.7.0/StashPlayer-TV-1.15.0-lzcy1.7.0.apk",
-    "releaseUrl": "https://github.com/lzcy1326/stash-player-android/releases/tag/tv-v1.15.0-lzcy1.7.0",
-    "notes": "重构透明播放器控件与内置播放设置面板，新增四档倍速菜单、左右键统一透明预览条、暂停态自动呼出与提示、片库筛选排序与聚焦预览，并新增电视端检查更新。"
+    "versionName": "1.15.0-lzcy1.7.1",
+    "versionCode": 65010701,
+    "apkUrl": "https://github.com/lzcy1326/stash-player-android/releases/download/tv-v1.15.0-lzcy1.7.1/StashPlayer-TV-1.15.0-lzcy1.7.1.apk",
+    "releaseUrl": "https://github.com/lzcy1326/stash-player-android/releases/tag/tv-v1.15.0-lzcy1.7.1",
+    "notes": "自动连播增加 5 秒倒计时浮层，显示下一集标题与预计起播时间，支持倒计时内按遥控器取消或选择从 00:00 从头播放。"
   }
 }
