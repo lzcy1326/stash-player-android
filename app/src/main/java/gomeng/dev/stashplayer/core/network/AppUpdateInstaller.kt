@@ -6,22 +6,46 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Environment
 import android.provider.Settings
-import androidx.annotation.StringRes
 import gomeng.dev.stashplayer.R
 import java.io.File
 import java.security.MessageDigest
+import java.util.Locale
 import java.util.UUID
 
 private const val APK_MIME_TYPE = "application/vnd.android.package-archive"
+private const val KEY_NOTICE_JSON = "noticeJson"
 
 internal enum class UpdateDownloadPhase { Pending, Downloading, Waiting, Complete, Failed }
 
-@StringRes
-internal fun appUpdateDownloadSourceLabelRes(kind: AppUpdateDownloadSourceKind): Int = when (kind) {
-    AppUpdateDownloadSourceKind.MirrorPrimary -> R.string.settings_support_update_source_mirror_1
-    AppUpdateDownloadSourceKind.MirrorSecondary -> R.string.settings_support_update_source_mirror_2
-    AppUpdateDownloadSourceKind.GitHubDirect -> R.string.settings_support_update_source_github
+internal fun appUpdateDownloadSourceLabel(context: Context, source: AppUpdateDownloadSource): String =
+    when (source.kind) {
+        AppUpdateDownloadSourceKind.GitHubDirect ->
+            context.getString(R.string.settings_support_update_source_github)
+        AppUpdateDownloadSourceKind.Mirror ->
+            source.label?.trim()?.takeIf { it.isNotEmpty() }
+                ?: context.getString(
+                    R.string.settings_support_update_source_mirror,
+                    source.order.coerceAtLeast(1),
+                )
+    }
+
+internal fun formatTransferSize(bytes: Long): String {
+    val safe = bytes.coerceAtLeast(0L)
+    return when {
+        safe < 1024L -> "$safe B"
+        safe < 1024L * 1024L -> {
+            val kb = safe / 1024.0
+            if (kb >= 100.0) "${kb.toInt()} KB" else String.format(Locale.US, "%.1f KB", kb)
+        }
+        safe < 1024L * 1024L * 1024L -> {
+            val mb = safe / (1024.0 * 1024.0)
+            if (mb >= 100.0) "${mb.toInt()} MB" else String.format(Locale.US, "%.1f MB", mb)
+        }
+        else -> String.format(Locale.US, "%.2f GB", safe / (1024.0 * 1024.0 * 1024.0))
+    }
 }
+
+internal fun formatTransferSpeed(bytesPerSecond: Long): String = "${formatTransferSize(bytesPerSecond)}/s"
 
 internal data class UpdateDownload(
     val id: Long,
@@ -37,6 +61,26 @@ internal class AppUpdateInstaller(context: Context) {
     private val app = context.applicationContext
     private val manager = requireNotNull(app.getSystemService(DownloadManager::class.java))
     private val prefs = app.getSharedPreferences("phone_update_download", Context.MODE_PRIVATE)
+    private val noticeAdapter = appUpdateMoshi.adapter(AppUpdateNotice::class.java)
+
+    fun saveNotice(notice: AppUpdateNotice?) = synchronized(lock) {
+        val editor = prefs.edit()
+        if (notice == null) {
+            editor.remove(KEY_NOTICE_JSON).apply()
+        } else {
+            editor.putString(KEY_NOTICE_JSON, noticeAdapter.toJson(notice)).apply()
+        }
+    }
+
+    fun savedNotice(currentVersion: String): AppUpdateNotice? = synchronized(lock) {
+        val raw = prefs.getString(KEY_NOTICE_JSON, null) ?: return@synchronized null
+        val parsed = runCatching { noticeAdapter.fromJson(raw) }.getOrNull()
+        if (parsed == null || !isAppUpdateAvailable(currentVersion, parsed.latestVersionName)) {
+            prefs.edit().remove(KEY_NOTICE_JSON).apply()
+            return@synchronized null
+        }
+        parsed
+    }
 
     fun current(currentVersion: String): UpdateDownload? = synchronized(lock) {
         val id = prefs.getLong("id", -1)

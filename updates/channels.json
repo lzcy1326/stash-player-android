@@ -5,10 +5,6 @@
     "apkUrl": "https://github.com/lzcy1326/stash-player-android/releases/download/phone-v1.15.0-lzcy1.7.0/StashPlayer-Mobile-1.15.0-lzcy1.7.0.apk",
     "releaseUrl": "https://github.com/lzcy1326/stash-player-android/releases/tag/phone-v1.15.0-lzcy1.7.0",
     "sha256": "6370261b6953b1e67b8ae7b2686e5b8d233d526449e597ea50ab7e446fa21a33",
-    "mirrorUrls": [
-      "https://gh-proxy.org/https://github.com/lzcy1326/stash-player-android/releases/download/phone-v1.15.0-lzcy1.7.0/StashPlayer-Mobile-1.15.0-lzcy1.7.0.apk",
-      "https://cdn.gh-proxy.org/https://github.com/lzcy1326/stash-player-android/releases/download/phone-v1.15.0-lzcy1.7.0/StashPlayer-Mobile-1.15.0-lzcy1.7.0.apk"
-    ],
     "notes": "重构竖横屏播放器布局与右侧窄幅四档倍速面板，快进预览改为透明紧凑样式，长按倍速默认改为 2.0x，并完善电视扫码配对排查提示。"
   },
   "tv": {
@@ -17,10 +13,6 @@
     "apkUrl": "https://github.com/lzcy1326/stash-player-android/releases/download/tv-v1.15.0-lzcy1.7.1/StashPlayer-TV-1.15.0-lzcy1.7.1.apk",
     "releaseUrl": "https://github.com/lzcy1326/stash-player-android/releases/tag/tv-v1.15.0-lzcy1.7.1",
     "sha256": "8af31318d85585937a738eb8ec49f4ac77617d9093c6ef3c6ab3d2c2dba746d3",
-    "mirrorUrls": [
-      "https://gh-proxy.org/https://github.com/lzcy1326/stash-player-android/releases/download/tv-v1.15.0-lzcy1.7.1/StashPlayer-TV-1.15.0-lzcy1.7.1.apk",
-      "https://cdn.gh-proxy.org/https://github.com/lzcy1326/stash-player-android/releases/download/tv-v1.15.0-lzcy1.7.1/StashPlayer-TV-1.15.0-lzcy1.7.1.apk"
-    ],
     "notes": "自动连播增加 5 秒倒计时浮层，显示下一集标题与预计起播时间，支持倒计时内按遥控器取消或选择从 00:00 从头播放。"
   }
 }

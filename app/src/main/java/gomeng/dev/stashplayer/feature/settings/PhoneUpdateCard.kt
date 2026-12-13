@@ -1,7 +1,6 @@
 package gomeng.dev.stashplayer.feature.settings
 
 import android.os.SystemClock
-import android.text.format.Formatter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,8 +45,9 @@ import gomeng.dev.stashplayer.core.network.AppUpdateInstaller
 import gomeng.dev.stashplayer.core.network.AppUpdateNotice
 import gomeng.dev.stashplayer.core.network.UpdateDownload
 import gomeng.dev.stashplayer.core.network.UpdateDownloadPhase
-import gomeng.dev.stashplayer.core.network.appUpdateDownloadSourceLabelRes
+import gomeng.dev.stashplayer.core.network.appUpdateDownloadSourceLabel
 import gomeng.dev.stashplayer.core.network.availableSources
+import gomeng.dev.stashplayer.core.network.formatTransferSize
 import gomeng.dev.stashplayer.core.network.nextSourceAfter
 import gomeng.dev.stashplayer.core.network.sourceById
 import gomeng.dev.stashplayer.core.ui.components.openSupportUrl
@@ -83,6 +83,18 @@ internal fun PhoneUpdateCard(
     var status by remember { mutableStateOf<Int?>(null) }
     var notes by remember { mutableStateOf<AppUpdateNotice?>(null) }
     var selectedSourceId by remember { mutableStateOf<String?>(null) }
+    var recoveredNotice by remember { mutableStateOf<AppUpdateNotice?>(null) }
+    val effectiveNotice = notice ?: recoveredNotice
+
+    LaunchedEffect(installer, currentVersion) {
+        if (notice == null) {
+            val cached = withContext(Dispatchers.IO) { installer.savedNotice(currentVersion) }
+            if (cached != null) {
+                recoveredNotice = cached
+                onNoticeChange(cached)
+            }
+        }
+    }
 
     LaunchedEffect(installer, currentVersion, refresh) {
         var previous: UpdateDownload? = null
@@ -118,8 +130,8 @@ internal fun PhoneUpdateCard(
     }
 
     val activeTask = task
-    val version = activeTask?.version ?: notice?.latestVersionName
-    val matchingNotice = notice?.takeIf { it.latestVersionName == version }
+    val version = activeTask?.version ?: effectiveNotice?.latestVersionName
+    val matchingNotice = effectiveNotice?.takeIf { it.latestVersionName == version }
     val phase = activeTask?.phase
     val active = phase == UpdateDownloadPhase.Downloading || phase == UpdateDownloadPhase.Pending ||
         phase == UpdateDownloadPhase.Waiting
@@ -140,6 +152,23 @@ internal fun PhoneUpdateCard(
         }
     }
 
+    LaunchedEffect(activeTask?.version, currentVersion) {
+        val targetVersion = activeTask?.version ?: return@LaunchedEffect
+        if (activeTask.phase == UpdateDownloadPhase.Complete) return@LaunchedEffect
+        try {
+            val fresh = checker.checkForUpdate(currentVersion)
+            if (fresh != null && fresh.latestVersionName == targetVersion) {
+                recoveredNotice = fresh
+                onNoticeChange(fresh)
+                withContext(Dispatchers.IO) { installer.saveNotice(fresh) }
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // Keep cached notice if the background refresh fails.
+        }
+    }
+
     suspend fun startDownload(
         release: AppUpdateNotice,
         source: AppUpdateDownloadSource,
@@ -148,6 +177,7 @@ internal fun PhoneUpdateCard(
     ): UpdateDownload? {
         val asset = release.apkAsset ?: return null
         val next = withContext(Dispatchers.IO) {
+            installer.saveNotice(release)
             installer.enqueue(
                 currentVersion = currentVersion,
                 version = release.latestVersionName,
@@ -209,8 +239,8 @@ internal fun PhoneUpdateCard(
         starting -> R.string.settings_support_update_preparing
         checking -> R.string.settings_support_update_checking
         retryTask != null -> R.string.settings_support_update_retry_action
-        notice?.apkAsset != null -> R.string.settings_support_update_download_button
-        notice != null -> R.string.settings_support_update_open_action
+        effectiveNotice?.apkAsset != null -> R.string.settings_support_update_download_button
+        effectiveNotice != null -> R.string.settings_support_update_open_action
         else -> R.string.settings_support_update_check_button
     }
 
@@ -273,7 +303,7 @@ internal fun PhoneUpdateCard(
                                     }
                                 }
                             },
-                            label = { Text(stringResource(appUpdateDownloadSourceLabelRes(source.kind))) },
+                            label = { Text(appUpdateDownloadSourceLabel(context, source)) },
                         )
                     }
                 }
@@ -296,17 +326,19 @@ internal fun PhoneUpdateCard(
                             status = R.string.settings_support_update_install_failed
                             refresh++
                         }
-                    } else if (notice != null && notice.apkAsset == null && retryTask == null) {
-                        openSupportUrl(context, notice.releaseUrl)
+                    } else if (effectiveNotice != null && effectiveNotice.apkAsset == null && retryTask == null) {
+                        openSupportUrl(context, effectiveNotice.releaseUrl)
                     } else {
-                        val shouldDownload = notice?.apkAsset != null || retryTask != null
+                        val shouldDownload = effectiveNotice?.apkAsset != null || retryTask != null
                         starting = shouldDownload
                         checking = !shouldDownload
                         scope.launch {
                             try {
-                                val release = notice?.takeIf { it.apkAsset != null }
+                                val release = effectiveNotice?.takeIf { it.apkAsset != null }
                                     ?: checker.checkForUpdate(currentVersion)
+                                recoveredNotice = release
                                 onNoticeChange(release)
+                                withContext(Dispatchers.IO) { installer.saveNotice(release) }
                                 val asset = release?.apkAsset
                                 if (shouldDownload && release != null && asset != null) {
                                     startDownload(
@@ -347,7 +379,6 @@ internal fun PhoneUpdateCard(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DownloadProgress(task: UpdateDownload, speed: Long) {
-    val context = LocalContext.current
     val progress = if (task.totalBytes > 0) {
         (task.downloadedBytes.toDouble() / task.totalBytes).coerceIn(0.0, 1.0)
     } else null
@@ -372,8 +403,8 @@ private fun DownloadProgress(task: UpdateDownload, speed: Long) {
         }
         val detail = when {
             task.phase == UpdateDownloadPhase.Downloading && speed > 0 && progress != 1.0 ->
-                stringResource(R.string.settings_support_update_speed, Formatter.formatShortFileSize(context, speed))
-            progress == null && task.downloadedBytes > 0 -> Formatter.formatShortFileSize(context, task.downloadedBytes)
+                stringResource(R.string.settings_support_update_speed, formatTransferSize(speed))
+            progress == null && task.downloadedBytes > 0 -> formatTransferSize(task.downloadedBytes)
             else -> null
         }
         detail?.let { Text(it, modifier = Modifier.align(Alignment.CenterVertically), style = MaterialTheme.typography.bodySmall) }

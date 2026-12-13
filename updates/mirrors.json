@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "mirrors": [
+    {
+      "id": "gh_proxy",
+      "name": "加速节点 1",
+      "prefix": "https://gh-proxy.org/",
+      "enabled": true
+    },
+    {
+      "id": "gh_proxy_cdn",
+      "name": "加速节点 2",
+      "prefix": "https://cdn.gh-proxy.org/",
+      "enabled": true
+    }
+  ]
+}

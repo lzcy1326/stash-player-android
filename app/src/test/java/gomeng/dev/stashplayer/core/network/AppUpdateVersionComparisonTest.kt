@@ -130,9 +130,23 @@ class AppUpdateVersionComparisonTest {
         assertEquals(validSha, asset.sha256)
         assertEquals(
             listOf(
-                AppUpdateDownloadSource("mirror_1", AppUpdateDownloadSourceKind.MirrorPrimary, "https://gh-proxy.org/$apkUrl"),
-                AppUpdateDownloadSource("mirror_2", AppUpdateDownloadSourceKind.MirrorSecondary, "https://cdn.gh-proxy.org/$apkUrl"),
-                AppUpdateDownloadSource("github_direct", AppUpdateDownloadSourceKind.GitHubDirect, apkUrl),
+                AppUpdateDownloadSource(
+                    id = "mirror_1",
+                    kind = AppUpdateDownloadSourceKind.Mirror,
+                    downloadUrl = "https://gh-proxy.org/$apkUrl",
+                    order = 1,
+                ),
+                AppUpdateDownloadSource(
+                    id = "mirror_2",
+                    kind = AppUpdateDownloadSourceKind.Mirror,
+                    downloadUrl = "https://cdn.gh-proxy.org/$apkUrl",
+                    order = 2,
+                ),
+                AppUpdateDownloadSource(
+                    id = "github_direct",
+                    kind = AppUpdateDownloadSourceKind.GitHubDirect,
+                    downloadUrl = apkUrl,
+                ),
             ),
             asset.availableSources(),
         )
@@ -204,10 +218,157 @@ class AppUpdateVersionComparisonTest {
             }
         }.build()
         val release = AppUpdateChecker(client = client, channel = "tv").fetchLatestRelease()
+        val channelRequests = requestedUrls.filter { it.endsWith("/channels.json") }
         assertEquals("1.15.0-lzcy1.7.1", release.versionName)
-        assertEquals(3, requestedUrls.size)
-        assertTrue(requestedUrls[0].startsWith("https://gh-proxy.org/"))
-        assertTrue(requestedUrls[1].startsWith("https://cdn.gh-proxy.org/"))
-        assertTrue(requestedUrls[2].startsWith("https://cdn.jsdelivr.net/"))
+        assertEquals(3, channelRequests.size)
+        assertTrue(channelRequests[0].startsWith("https://gh-proxy.org/"))
+        assertTrue(channelRequests[1].startsWith("https://cdn.gh-proxy.org/"))
+        assertTrue(channelRequests[2].startsWith("https://cdn.jsdelivr.net/"))
+    }
+
+    @Test
+    fun parseMirrorsConfigValidatesFiltersDeduplicatesAndHandlesDisabled() {
+        val validJson = """
+            {
+              "version": 1,
+              "mirrors": [
+                {"id": "node_1", "name": "电信节点", "prefix": "https://m1.example.test", "enabled": true},
+                {"id": "disabled_node", "name": "关闭节点", "prefix": "https://disabled.example.test/", "enabled": false},
+                {"id": "bad_http", "name": "不安全", "prefix": "http://insecure.example.test/", "enabled": true},
+                {"id": "dup", "name": "重复节点", "prefix": "https://m1.example.test/", "enabled": true},
+                {"id": "github_direct", "name": "保留字重命名", "prefix": "https://m2.example.test/", "enabled": true},
+                {"id": "node_1", "name": "冲突ID", "prefix": "https://m3.example.test/", "enabled": true}
+              ]
+            }
+        """.trimIndent()
+        val parsed = requireNotNull(parseMirrorsConfig(validJson))
+        assertEquals(
+            listOf(
+                AppUpdateMirrorNode(id = "node_1", name = "电信节点", prefix = "https://m1.example.test/"),
+                AppUpdateMirrorNode(id = "mirror_5", name = "保留字重命名", prefix = "https://m2.example.test/"),
+                AppUpdateMirrorNode(id = "mirror_6", name = "冲突ID", prefix = "https://m3.example.test/"),
+            ),
+            parsed,
+        )
+
+        val emptyMirrors = parseMirrorsConfig("""{"version":1,"mirrors":[]}""")
+        assertEquals(emptyList<AppUpdateMirrorNode>(), emptyMirrors)
+
+        val allDisabled = parseMirrorsConfig(
+            """{"version":1,"mirrors":[{"id":"a","prefix":"https://m1.example.test/","enabled":false}]}""",
+        )
+        assertEquals(emptyList<AppUpdateMirrorNode>(), allDisabled)
+
+        assertEquals(null, parseMirrorsConfig("""{"version":1}"""))
+        assertEquals(null, parseMirrorsConfig("""{invalid json"""))
+    }
+
+    @Test
+    fun fetchLatestReleaseLoadsRemoteMirrorsAndFallsBackWhenUnavailable() = runBlocking {
+        val apkUrl = "https://github.com/lzcy1326/stash-player-android/releases/download/tv-v1.15.0-lzcy1.7.1/StashPlayer-TV-1.15.0-lzcy1.7.1.apk"
+        val mirrorsJson = """
+            {
+              "version": 1,
+              "mirrors": [
+                {"id": "custom_fast", "name": "自定义节点", "prefix": "https://fast-mirror.example.test/", "enabled": true}
+              ]
+            }
+        """.trimIndent()
+        val channelsJson = """
+            {
+              "tv": {
+                "versionName": "1.15.0-lzcy1.7.1",
+                "versionCode": 65010701,
+                "apkUrl": "$apkUrl",
+                "releaseUrl": "https://github.com/lzcy1326/stash-player-android/releases/tag/tv-v1.15.0-lzcy1.7.1"
+              }
+            }
+        """.trimIndent()
+        val requestedUrls = mutableListOf<String>()
+        var failMirrors = false
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            val requestUrl = chain.request().url.toString()
+            requestedUrls.add(requestUrl)
+            when {
+                requestUrl.endsWith("/updates/mirrors.json") && failMirrors ->
+                    Response.Builder()
+                        .request(chain.request())
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(502)
+                        .message("Bad Gateway")
+                        .body("".toResponseBody("text/plain".toMediaType()))
+                        .build()
+                requestUrl.endsWith("/updates/mirrors.json") ->
+                    Response.Builder()
+                        .request(chain.request())
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(200)
+                        .message("OK")
+                        .body(mirrorsJson.toResponseBody("application/json".toMediaType()))
+                        .build()
+                requestUrl == "https://fast-mirror.example.test/$STASH_ANDROID_LATEST_RELEASE_API_URL" ||
+                    (failMirrors && requestUrl.startsWith("https://gh-proxy.org/")) ->
+                    Response.Builder()
+                        .request(chain.request())
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(200)
+                        .message("OK")
+                        .body(channelsJson.toResponseBody("application/json".toMediaType()))
+                        .build()
+                else ->
+                    Response.Builder()
+                        .request(chain.request())
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(404)
+                        .message("Not Found")
+                        .body("".toResponseBody("text/plain".toMediaType()))
+                        .build()
+            }
+        }.build()
+
+        val dynamicRelease = AppUpdateChecker(client = client, channel = "tv").fetchLatestRelease()
+        assertEquals(
+            listOf(
+                AppUpdateDownloadSource(
+                    id = "custom_fast",
+                    kind = AppUpdateDownloadSourceKind.Mirror,
+                    downloadUrl = "https://fast-mirror.example.test/$apkUrl",
+                    label = "自定义节点",
+                    order = 1,
+                ),
+                AppUpdateDownloadSource(
+                    id = "github_direct",
+                    kind = AppUpdateDownloadSourceKind.GitHubDirect,
+                    downloadUrl = apkUrl,
+                ),
+            ),
+            dynamicRelease.apkAsset?.availableSources(),
+        )
+        assertTrue(requestedUrls.contains("https://fast-mirror.example.test/$STASH_ANDROID_LATEST_RELEASE_API_URL"))
+
+        failMirrors = true
+        val fallbackRelease = AppUpdateChecker(client = client, channel = "tv").fetchLatestRelease()
+        assertEquals(
+            listOf(
+                "https://gh-proxy.org/$apkUrl",
+                "https://cdn.gh-proxy.org/$apkUrl",
+                apkUrl,
+            ),
+            fallbackRelease.apkAsset?.availableSources()?.map { it.downloadUrl },
+        )
+    }
+
+    @Test
+    fun transferFormattingUsesConsistentUppercaseUnits() {
+        assertEquals("512 B", formatTransferSize(512))
+        assertEquals("512 B/s", formatTransferSpeed(512))
+        assertEquals("12.5 KB", formatTransferSize(12_800))
+        assertEquals("12.5 KB/s", formatTransferSpeed(12_800))
+        assertEquals("113 KB", formatTransferSize(113 * 1024L))
+        assertEquals("113 KB/s", formatTransferSpeed(113 * 1024L))
+        assertEquals("1.3 MB", formatTransferSize((1.3 * 1024 * 1024).toLong()))
+        assertEquals("1.3 MB/s", formatTransferSpeed((1.3 * 1024 * 1024).toLong()))
+        assertEquals("1.25 GB", formatTransferSize((1.25 * 1024 * 1024 * 1024).toLong()))
+        assertEquals("1.25 GB/s", formatTransferSpeed((1.25 * 1024 * 1024 * 1024).toLong()))
     }
 }

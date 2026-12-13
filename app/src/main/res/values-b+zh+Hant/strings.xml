@@ -422,7 +422,7 @@
     <string name="settings_support_update_install_failed">無法開啟安裝畫面，請重試。</string>
     <string name="settings_support_update_verifying">正在驗證</string>
     <string name="settings_support_update_progress">正在下載更新 %1$d%%</string>
-    <string name="settings_support_update_speed">%1$s/秒</string>
+    <string name="settings_support_update_speed">%1$s/s</string>
     <string name="settings_support_update_check_title">檢查更新</string>
     <string name="settings_support_update_check_description">檢查 GitHub 版本以取得最新的應用程式版本。當有新版本可用時，該應用程式會通知您。</string>
     <string name="settings_support_update_check_button">檢查最新版本</string>
@@ -442,8 +442,7 @@
     <string name="settings_support_update_changelog_empty">此版本不包括可見的更改清單文字。</string>
     <string name="settings_support_update_changelog_close">關閉</string>
     <string name="settings_support_update_open_action">發布</string>
-    <string name="settings_support_update_source_mirror_1">加速節點 1</string>
-    <string name="settings_support_update_source_mirror_2">加速節點 2</string>
+    <string name="settings_support_update_source_mirror">加速節點 %1$d</string>
     <string name="settings_support_update_source_github">GitHub 官方</string>
     <string name="settings_support_issue_title">報告問題</string>
     <string name="settings_support_issue_description">在 GitHub 問題中回報問題或查看進度。</string>

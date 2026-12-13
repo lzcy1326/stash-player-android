@@ -6,6 +6,7 @@ import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.util.concurrent.TimeUnit
@@ -13,11 +14,21 @@ import java.util.concurrent.TimeUnit
 const val STASH_ANDROID_RELEASES_URL = "https://github.com/lzcy1326/stash-player-android/releases"
 const val STASH_ANDROID_LATEST_RELEASE_API_URL =
     "https://raw.githubusercontent.com/lzcy1326/stash-player-android/main/updates/channels.json"
+const val STASH_ANDROID_MIRRORS_CONFIG_URL =
+    "https://raw.githubusercontent.com/lzcy1326/stash-player-android/main/updates/mirrors.json"
+private const val STASH_ANDROID_JSDELIVR_BASE =
+    "https://cdn.jsdelivr.net/gh/lzcy1326/stash-player-android@main"
 internal val STASH_ANDROID_CHANNEL_MANIFEST_URLS = listOf(
     "https://gh-proxy.org/$STASH_ANDROID_LATEST_RELEASE_API_URL",
     "https://cdn.gh-proxy.org/$STASH_ANDROID_LATEST_RELEASE_API_URL",
-    "https://cdn.jsdelivr.net/gh/lzcy1326/stash-player-android@main/updates/channels.json",
+    "$STASH_ANDROID_JSDELIVR_BASE/updates/channels.json",
     STASH_ANDROID_LATEST_RELEASE_API_URL,
+)
+internal val STASH_ANDROID_MIRRORS_MANIFEST_URLS = listOf(
+    "https://gh-proxy.org/$STASH_ANDROID_MIRRORS_CONFIG_URL",
+    "https://cdn.gh-proxy.org/$STASH_ANDROID_MIRRORS_CONFIG_URL",
+    "$STASH_ANDROID_JSDELIVR_BASE/updates/mirrors.json",
+    STASH_ANDROID_MIRRORS_CONFIG_URL,
 )
 internal val DEFAULT_APK_MIRROR_PREFIXES = listOf(
     "https://gh-proxy.org/",
@@ -26,9 +37,14 @@ internal val DEFAULT_APK_MIRROR_PREFIXES = listOf(
 private const val GITHUB_RELEASE_API = "https://api.github.com/repos/lzcy1326/stash-player-android/releases"
 internal const val GITHUB_RELEASE_ASSET_API_PREFIX = "$GITHUB_RELEASE_API/assets/"
 
+data class AppUpdateMirrorNode(
+    val id: String,
+    val name: String? = null,
+    val prefix: String,
+)
+
 enum class AppUpdateDownloadSourceKind {
-    MirrorPrimary,
-    MirrorSecondary,
+    Mirror,
     GitHubDirect,
 }
 
@@ -36,6 +52,8 @@ data class AppUpdateDownloadSource(
     val id: String,
     val kind: AppUpdateDownloadSourceKind,
     val downloadUrl: String,
+    val label: String? = null,
+    val order: Int = 0,
 )
 
 data class AppUpdateApkAsset(
@@ -91,10 +109,58 @@ class AppUpdateChecker(
     private val client: OkHttpClient = OkHttpClient(),
     private val latestReleaseApiUrl: String = STASH_ANDROID_LATEST_RELEASE_API_URL,
     private val channel: String = "phone",
+    private val mirrorsConfigUrl: String = STASH_ANDROID_MIRRORS_CONFIG_URL,
 ) {
+    suspend fun fetchRemoteMirrors(): List<AppUpdateMirrorNode>? = withContext(Dispatchers.IO) {
+        val candidateUrls = if (mirrorsConfigUrl == STASH_ANDROID_MIRRORS_CONFIG_URL) {
+            STASH_ANDROID_MIRRORS_MANIFEST_URLS
+        } else {
+            listOf(mirrorsConfigUrl)
+        }
+        for (url in candidateUrls) {
+            try {
+                val request = Request.Builder()
+                    .url(url)
+                    .header("Accept", "application/json")
+                    .header("User-Agent", "Stash-Android-Player")
+                    .build()
+                val call = client.newCall(request)
+                call.timeout().timeout(4, TimeUnit.SECONDS)
+                call.execute().use { response ->
+                    if (!response.isSuccessful) {
+                        throw IllegalStateException("Mirrors config request failed: HTTP ${response.code}")
+                    }
+                    val parsed = parseMirrorsConfig(response.body?.string().orEmpty())
+                    if (parsed != null) return@withContext parsed
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Fall through to next mirrors config source.
+            }
+        }
+        null
+    }
+
+    internal fun buildChannelManifestUrls(remoteMirrors: List<AppUpdateMirrorNode>?): List<String> {
+        if (remoteMirrors == null) return STASH_ANDROID_CHANNEL_MANIFEST_URLS
+        return buildList {
+            remoteMirrors.forEach { mirror ->
+                add("${mirror.prefix}$STASH_ANDROID_LATEST_RELEASE_API_URL")
+            }
+            add("$STASH_ANDROID_JSDELIVR_BASE/updates/channels.json")
+            add(STASH_ANDROID_LATEST_RELEASE_API_URL)
+            addAll(STASH_ANDROID_CHANNEL_MANIFEST_URLS)
+        }.distinct()
+    }
+
     suspend fun fetchLatestRelease(): AppUpdateRelease = withContext(Dispatchers.IO) {
+        val useRemoteMirrors =
+            latestReleaseApiUrl == STASH_ANDROID_LATEST_RELEASE_API_URL ||
+                mirrorsConfigUrl != STASH_ANDROID_MIRRORS_CONFIG_URL
+        val remoteMirrors = if (useRemoteMirrors) fetchRemoteMirrors() else null
         val candidateUrls = if (latestReleaseApiUrl == STASH_ANDROID_LATEST_RELEASE_API_URL) {
-            STASH_ANDROID_CHANNEL_MANIFEST_URLS
+            buildChannelManifestUrls(remoteMirrors)
         } else {
             listOf(latestReleaseApiUrl)
         }
@@ -112,8 +178,11 @@ class AppUpdateChecker(
                     if (!response.isSuccessful) {
                         throw IllegalStateException("Latest release request failed: HTTP ${response.code}")
                     }
-                    return@withContext parseChannelUpdate(response.body?.string().orEmpty(), channel)
-                        ?: throw IllegalStateException("Latest release response is missing version data")
+                    return@withContext parseChannelUpdate(
+                        json = response.body?.string().orEmpty(),
+                        channel = channel,
+                        remoteMirrors = remoteMirrors,
+                    ) ?: throw IllegalStateException("Latest release response is missing version data")
                 }
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
@@ -155,7 +224,36 @@ class AppUpdateChecker(
     }
 }
 
-fun parseChannelUpdate(json: String, channel: String): AppUpdateRelease? {
+fun parseMirrorsConfig(json: String): List<AppUpdateMirrorNode>? {
+    val config = runCatching {
+        appUpdateMoshi.adapter(MirrorsConfigManifest::class.java).fromJson(json)
+    }.getOrNull() ?: return null
+    val rawMirrors = config.mirrors ?: return null
+    val reservedIds = setOf("github_direct", "github_api")
+    val seenPrefixes = mutableSetOf<String>()
+    val usedIds = mutableSetOf<String>()
+    val parsed = mutableListOf<AppUpdateMirrorNode>()
+    rawMirrors.forEachIndexed { index, entry ->
+        if (entry.enabled == false) return@forEachIndexed
+        val rawPrefix = entry.prefix?.trim()?.takeIf { it.startsWith("https://") } ?: return@forEachIndexed
+        val normalizedPrefix = if (rawPrefix.endsWith('/')) rawPrefix else "$rawPrefix/"
+        if (normalizedPrefix.toHttpUrlOrNull() == null) return@forEachIndexed
+        if (!seenPrefixes.add(normalizedPrefix)) return@forEachIndexed
+        val rawId = entry.id?.trim()?.takeIf { it.isNotEmpty() && it !in reservedIds && it !in usedIds }
+        val resolvedId = rawId ?: "mirror_${index + 1}"
+        usedIds.add(resolvedId)
+        val resolvedName = entry.name?.trim()?.takeIf { it.isNotEmpty() }
+        parsed.add(AppUpdateMirrorNode(id = resolvedId, name = resolvedName, prefix = normalizedPrefix))
+        if (parsed.size >= 8) return parsed
+    }
+    return parsed
+}
+
+fun parseChannelUpdate(
+    json: String,
+    channel: String,
+    remoteMirrors: List<AppUpdateMirrorNode>? = null,
+): AppUpdateRelease? {
     val manifest = appUpdateMoshi.adapter(ChannelManifest::class.java).fromJson(json) ?: return null
     val entry = when (channel) {
         "phone" -> manifest.phone
@@ -180,19 +278,35 @@ fun parseChannelUpdate(json: String, channel: String): AppUpdateRelease? {
     } else {
         return null
     }
-    val validMirrorUrls = (entry.mirrorUrls?.filter {
-        it.startsWith("https://") && it.endsWith("/$url")
-    } ?: DEFAULT_APK_MIRROR_PREFIXES.map { "$it$url" })
-        .distinct()
-        .take(2)
     val sources = buildList {
-        validMirrorUrls.forEachIndexed { index, mirrorUrl ->
-            val (id, kind) = if (index == 0) {
-                "mirror_1" to AppUpdateDownloadSourceKind.MirrorPrimary
-            } else {
-                "mirror_2" to AppUpdateDownloadSourceKind.MirrorSecondary
+        if (remoteMirrors != null) {
+            remoteMirrors.forEachIndexed { index, node ->
+                add(
+                    AppUpdateDownloadSource(
+                        id = node.id,
+                        kind = AppUpdateDownloadSourceKind.Mirror,
+                        downloadUrl = "${node.prefix}$url",
+                        label = node.name,
+                        order = index + 1,
+                    ),
+                )
             }
-            add(AppUpdateDownloadSource(id = id, kind = kind, downloadUrl = mirrorUrl))
+        } else {
+            val validMirrorUrls = (entry.mirrorUrls?.filter {
+                it.startsWith("https://") && it.endsWith("/$url")
+            } ?: DEFAULT_APK_MIRROR_PREFIXES.map { "$it$url" })
+                .distinct()
+                .take(8)
+            validMirrorUrls.forEachIndexed { index, mirrorUrl ->
+                add(
+                    AppUpdateDownloadSource(
+                        id = "mirror_${index + 1}",
+                        kind = AppUpdateDownloadSourceKind.Mirror,
+                        downloadUrl = mirrorUrl,
+                        order = index + 1,
+                    ),
+                )
+            }
         }
         add(
             AppUpdateDownloadSource(
@@ -217,6 +331,16 @@ fun parseChannelUpdate(json: String, channel: String): AppUpdateRelease? {
 
 private val sha256Pattern = Regex("^[0-9a-fA-F]{64}$")
 
+private data class MirrorsConfigManifest(
+    val version: Int? = null,
+    val mirrors: List<MirrorConfigEntry>? = null,
+)
+private data class MirrorConfigEntry(
+    val id: String? = null,
+    val name: String? = null,
+    val prefix: String? = null,
+    val enabled: Boolean? = null,
+)
 private data class ChannelManifest(val phone: ChannelEntry? = null, val tv: ChannelEntry? = null)
 private data class ChannelEntry(
     val versionName: String? = null,
@@ -316,7 +440,7 @@ private fun normalizeAppVersionName(versionName: String): String? {
     } ?: coreVersionName
 }
 
-private val appUpdateMoshi: Moshi = Moshi.Builder()
+internal val appUpdateMoshi: Moshi = Moshi.Builder()
     .add(KotlinJsonAdapterFactory())
     .build()
 

@@ -1,10 +1,11 @@
 package gomeng.dev.stashplayer.feature.tv
 
 import android.os.SystemClock
-import android.text.format.Formatter
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -35,8 +36,9 @@ import gomeng.dev.stashplayer.core.network.AppUpdateInstaller
 import gomeng.dev.stashplayer.core.network.AppUpdateNotice
 import gomeng.dev.stashplayer.core.network.UpdateDownload
 import gomeng.dev.stashplayer.core.network.UpdateDownloadPhase
-import gomeng.dev.stashplayer.core.network.appUpdateDownloadSourceLabelRes
+import gomeng.dev.stashplayer.core.network.appUpdateDownloadSourceLabel
 import gomeng.dev.stashplayer.core.network.availableSources
+import gomeng.dev.stashplayer.core.network.formatTransferSize
 import gomeng.dev.stashplayer.core.network.nextSourceAfter
 import gomeng.dev.stashplayer.core.network.sourceById
 import gomeng.dev.stashplayer.core.ui.components.openSupportUrl
@@ -49,6 +51,7 @@ import kotlin.math.floor
 
 private const val TV_UPDATE_STALL_TIMEOUT_MS = 15_000L
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun TvUpdateScreen(
     currentVersion: String,
@@ -73,7 +76,12 @@ internal fun TvUpdateScreen(
     var status by remember { mutableStateOf<Int?>(null) }
     var selectedSourceId by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(Unit) { primaryFocus.requestFocus() }
+    LaunchedEffect(Unit) { runCatching { primaryFocus.requestFocus() } }
+    LaunchedEffect(installer, currentVersion) {
+        if (notice == null) {
+            notice = withContext(Dispatchers.IO) { installer.savedNotice(currentVersion) }
+        }
+    }
     BackHandler(onBack = onBack)
 
     LaunchedEffect(installer, currentVersion, refresh) {
@@ -132,6 +140,22 @@ internal fun TvUpdateScreen(
         }
     }
 
+    LaunchedEffect(activeTask?.version, currentVersion) {
+        val targetVersion = activeTask?.version ?: return@LaunchedEffect
+        if (activeTask.phase == UpdateDownloadPhase.Complete) return@LaunchedEffect
+        try {
+            val fresh = checker.checkForUpdate(currentVersion)
+            if (fresh != null && fresh.latestVersionName == targetVersion) {
+                notice = fresh
+                withContext(Dispatchers.IO) { installer.saveNotice(fresh) }
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // Keep cached notice if the background refresh fails.
+        }
+    }
+
     suspend fun startDownload(
         release: AppUpdateNotice,
         source: AppUpdateDownloadSource,
@@ -140,6 +164,7 @@ internal fun TvUpdateScreen(
     ): UpdateDownload? {
         val asset = release.apkAsset ?: return null
         val next = withContext(Dispatchers.IO) {
+            installer.saveNotice(release)
             installer.enqueue(
                 currentVersion = currentVersion,
                 version = release.latestVersionName,
@@ -226,11 +251,14 @@ internal fun TvUpdateScreen(
         }
 
         if (matchingNotice != null && availableSources.size > 1 && phase != UpdateDownloadPhase.Complete) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 availableSources.forEach { source ->
                     val isSelected = source.id == effectiveSourceId
                     TvButton(
-                        label = stringResource(appUpdateDownloadSourceLabelRes(source.kind)),
+                        label = appUpdateDownloadSourceLabel(context, source),
                         selected = isSelected,
                         enabled = loaded && !checking && !starting && !switchingSource,
                         onClick = {
@@ -286,9 +314,9 @@ internal fun TvUpdateScreen(
             }
             val speedText = when {
                 activeTask.phase == UpdateDownloadPhase.Downloading && speed > 0 && progress != 1.0 ->
-                    " · " + stringResource(R.string.settings_support_update_speed, Formatter.formatShortFileSize(context, speed))
+                    " · " + stringResource(R.string.settings_support_update_speed, formatTransferSize(speed))
                 progress == null && activeTask.downloadedBytes > 0 ->
-                    " · " + Formatter.formatShortFileSize(context, activeTask.downloadedBytes)
+                    " · " + formatTransferSize(activeTask.downloadedBytes)
                 else -> ""
             }
             Text("$progressText$speedText", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -325,6 +353,7 @@ internal fun TvUpdateScreen(
                                     val release = notice?.takeIf { it.apkAsset != null }
                                         ?: checker.checkForUpdate(currentVersion)
                                     notice = release
+                                    withContext(Dispatchers.IO) { installer.saveNotice(release) }
                                     val asset = release?.apkAsset
                                     if (shouldDownload && release != null && asset != null) {
                                         startDownload(
