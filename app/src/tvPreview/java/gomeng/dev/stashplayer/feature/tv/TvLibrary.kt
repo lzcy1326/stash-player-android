@@ -128,6 +128,7 @@ internal fun TvLibrary(
     var failed by remember(scope) { mutableStateOf(false) }
     var selected by remember { mutableStateOf<SceneCardModel?>(null) }
     var playing by remember { mutableStateOf(false) }
+    var startFromBeginning by remember { mutableStateOf(false) }
     var playbackSpeed by remember { mutableFloatStateOf(1f) }
     var focusScene by remember { mutableStateOf<String?>(null) }
     var highlightedScene by remember { mutableStateOf<String?>(null) }
@@ -254,6 +255,7 @@ internal fun TvLibrary(
             focusScene = video.id
             selected = null
             playing = false
+            startFromBeginning = false
         }
         if (playing) {
             val nextScene = scenes.indexOfFirst { it.id == video.id }
@@ -265,10 +267,12 @@ internal fun TvLibrary(
                     profile = profile,
                     scene = video,
                     nextScene = nextScene,
+                    startFromBeginning = startFromBeginning,
                     initialPlaybackSpeed = playbackSpeed,
                     onPlaybackSpeedChange = { playbackSpeed = it },
-                    onSwitchScene = { next ->
+                    onSwitchScene = { next, restartFromZero ->
                         selected = next
+                        startFromBeginning = restartFromZero
                         playing = true
                     },
                     onClose = ::closeVideo,
@@ -279,7 +283,10 @@ internal fun TvLibrary(
                 client = client,
                 profile = profile,
                 scene = video,
-                onPlay = { playing = true },
+                onPlay = {
+                    startFromBeginning = false
+                    playing = true
+                },
                 onBack = ::closeVideo,
             )
         }
@@ -446,6 +453,7 @@ internal fun TvLibrary(
                     item(key = "spotlight", span = { GridItemSpan(maxLineSpan) }) {
                         TvSceneSpotlight(profile, spotlight, spotlightHeight) {
                             selected = spotlight
+                            startFromBeginning = false
                         }
                     }
                 }
@@ -474,6 +482,7 @@ internal fun TvLibrary(
                     },
                     onOpen = {
                         selected = scene
+                        startFromBeginning = false
                         playing = true
                     },
                     isPreviewing = activeTurn != null,

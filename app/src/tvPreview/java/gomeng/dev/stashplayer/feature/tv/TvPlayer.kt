@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Pause
@@ -76,6 +77,9 @@ import gomeng.dev.stashplayer.core.player.AspectRatioMode
 import gomeng.dev.stashplayer.core.player.PLAYER_PLAYBACK_SPEED_OPTIONS
 import gomeng.dev.stashplayer.core.player.PlaybackEndAction
 import gomeng.dev.stashplayer.core.player.StashPlayerController
+import gomeng.dev.stashplayer.core.player.TV_AUTO_ADVANCE_COUNTDOWN_SECONDS
+import gomeng.dev.stashplayer.core.player.TvAutoAdvanceStartKind
+import gomeng.dev.stashplayer.core.player.TvAutoAdvanceStartPlan
 import gomeng.dev.stashplayer.core.player.formatPlayerPlaybackSpeed
 import gomeng.dev.stashplayer.core.player.formatPlayerPosition
 import gomeng.dev.stashplayer.core.player.TV_HOLD_THRESHOLD_MS
@@ -83,7 +87,7 @@ import gomeng.dev.stashplayer.core.player.TV_REPEAT_WINDOW_MS
 import gomeng.dev.stashplayer.core.player.nextTvScrubTarget
 import gomeng.dev.stashplayer.core.player.resolvePlayerOpeningPositionMs
 import gomeng.dev.stashplayer.core.player.resolvePlayerResumeActivitySavePayload
-import gomeng.dev.stashplayer.core.player.resolvePlayerResumeStartPositionMs
+import gomeng.dev.stashplayer.core.player.resolveTvAutoAdvanceStartPlan
 import gomeng.dev.stashplayer.core.player.tvSeekStepMs
 import gomeng.dev.stashplayer.feature.player.PlayerSurface
 import kotlinx.coroutines.CancellationException
@@ -96,15 +100,22 @@ import okhttp3.OkHttpClient
 
 private const val TV_CONTROLS_AUTO_HIDE_MS = 5_000L
 
+private data class TvAutoAdvancePrompt(
+    val target: SceneCardModel,
+    val startPlan: TvAutoAdvanceStartPlan,
+    val remainingSeconds: Int,
+)
+
 @Composable
 internal fun TvPlayer(
     client: StashGraphQlClient,
     profile: StashServerProfile,
     scene: SceneCardModel,
     nextScene: SceneCardModel? = null,
+    startFromBeginning: Boolean = false,
     initialPlaybackSpeed: Float = 1f,
     onPlaybackSpeedChange: (Float) -> Unit = {},
-    onSwitchScene: ((SceneCardModel) -> Unit)? = null,
+    onSwitchScene: ((SceneCardModel, Boolean) -> Unit)? = null,
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -124,6 +135,7 @@ internal fun TvPlayer(
     val controlsFocus = remember { FocusRequester() }
     val speedButtonFocus = remember { FocusRequester() }
     val settingsButtonFocus = remember { FocusRequester() }
+    val autoAdvanceFocus = remember { FocusRequester() }
     val speedOptionFocuses = remember { List(PLAYER_PLAYBACK_SPEED_OPTIONS.size) { FocusRequester() } }
     var stream by remember { mutableStateOf<StashStream?>(null) }
     var candidate by remember { mutableStateOf<ResolvedStashStreamCandidate?>(null) }
@@ -132,6 +144,8 @@ internal fun TvPlayer(
     var wasSpeedMenuOpen by remember { mutableStateOf(false) }
     var settingsOpen by remember { mutableStateOf(false) }
     var wasSettingsOpen by remember { mutableStateOf(false) }
+    var autoAdvancePrompt by remember(scene.id) { mutableStateOf<TvAutoAdvancePrompt?>(null) }
+    var hadAutoAdvancePrompt by remember(scene.id) { mutableStateOf(false) }
     var lastControlInteractionAt by remember { mutableLongStateOf(SystemClock.uptimeMillis()) }
     var loadFailed by remember { mutableStateOf(false) }
     var playbackError by remember { mutableStateOf<String?>(null) }
@@ -241,10 +255,17 @@ internal fun TvPlayer(
 
     fun closePlayer() {
         if (closing) return
+        autoAdvancePrompt = null
         closing = true
         cancelScrub(resume = false)
         controller.pause()
         saveProgress(onClose)
+    }
+
+    fun confirmAutoAdvance(target: SceneCardModel, forceStartFromBeginning: Boolean) {
+        autoAdvancePrompt = null
+        val switchScene = onSwitchScene ?: return
+        saveProgress { switchScene(target, forceStartFromBeginning) }
     }
 
     fun togglePlayback() {
@@ -297,16 +318,13 @@ internal fun TvPlayer(
         try {
             val media = GraphQlStashStreamResolver(client, profile).resolve(scene.id)
             stream = media
-            val resumeMs = resolvePlayerResumeStartPositionMs(
-                startPositionMs = media.startPositionMs,
+            val startMs = resolveTvAutoAdvanceStartPlan(
+                rawStartPositionMs = media.startPositionMs,
                 durationSeconds = media.durationSeconds,
                 resumeEnabled = resumeEnabled,
-            )
-            val startMs = resolvePlayerOpeningPositionMs(
-                resumePositionMs = resumeMs,
                 introSkipSeconds = skipSeconds,
-                durationSeconds = media.durationSeconds,
-            )
+                forceStartFromBeginning = startFromBeginning,
+            ).startPositionMs
             prepare(media, null, startMs)
         } catch (failure: CancellationException) {
             throw failure
@@ -320,7 +338,10 @@ internal fun TvPlayer(
                 ready = playbackState == Player.STATE_READY || playbackState == Player.STATE_ENDED
                 if (ready) loadedOnce = true
                 playbackEnded = playbackState == Player.STATE_ENDED
-                if (playbackState != Player.STATE_ENDED) endedHandled = false
+                if (playbackState != Player.STATE_ENDED) {
+                    endedHandled = false
+                    autoAdvancePrompt = null
+                }
             }
 
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
@@ -335,6 +356,7 @@ internal fun TvPlayer(
         player.addListener(listener)
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_STOP && !closing) {
+                autoAdvancePrompt = null
                 cancelScrub(resume = false)
                 controller.pause()
                 saveProgress()
@@ -371,7 +393,7 @@ internal fun TvPlayer(
                 controller.seekTo(restartMs, resumePlayback = true)
             }
             PlaybackEndAction.PlayNext -> {
-                val switchScene = onSwitchScene ?: return@LaunchedEffect
+                if (onSwitchScene == null) return@LaunchedEffect
                 val target = nextScene ?: similarScenesRepository.getSimilarScenes(scene.id, limit = 5)
                     .getOrNull()
                     ?.firstOrNull { it.sceneId != scene.id }
@@ -387,14 +409,52 @@ internal fun TvPlayer(
                             thumbnailUrl = rec.scene.thumbnailUrl?.let(profile::authenticatedUrl),
                         )
                     }
-                if (target != null) {
-                    saveProgress { switchScene(target) }
+                if (target != null && !closing && !hasError && playbackEnded) {
+                    val targetMedia = try {
+                        GraphQlStashStreamResolver(client, profile).resolve(target.id)
+                    } catch (failure: CancellationException) {
+                        throw failure
+                    } catch (_: Exception) {
+                        null
+                    }
+                    if (closing || hasError || !playbackEnded) return@LaunchedEffect
+                    val startPlan = resolveTvAutoAdvanceStartPlan(
+                        rawStartPositionMs = targetMedia?.startPositionMs ?: 0L,
+                        durationSeconds = targetMedia?.durationSeconds,
+                        resumeEnabled = resumePlaybackEnabled ?: StashSettingsRepository.DEFAULT_RESUME_PLAYBACK_ENABLED,
+                        introSkipSeconds = introSkipSeconds ?: 0,
+                    )
+                    controlsVisible = false
+                    speedMenuOpen = false
+                    settingsOpen = false
+                    previewTarget = null
+                    autoAdvancePrompt = TvAutoAdvancePrompt(
+                        target = target,
+                        startPlan = startPlan,
+                        remainingSeconds = TV_AUTO_ADVANCE_COUNTDOWN_SECONDS,
+                    )
                 }
             }
         }
     }
 
-    val showControls = (controlsVisible && !scrubbing) || hasError
+    LaunchedEffect(autoAdvancePrompt?.target?.id, closing, hasError) {
+        val initialPrompt = autoAdvancePrompt ?: return@LaunchedEffect
+        if (closing || hasError) return@LaunchedEffect
+        while (true) {
+            delay(1_000)
+            val current = autoAdvancePrompt ?: return@LaunchedEffect
+            if (current.target.id != initialPrompt.target.id || closing || hasError) return@LaunchedEffect
+            val nextRemaining = current.remainingSeconds - 1
+            if (nextRemaining <= 0) {
+                confirmAutoAdvance(current.target, forceStartFromBeginning = false)
+                return@LaunchedEffect
+            }
+            autoAdvancePrompt = current.copy(remainingSeconds = nextRemaining)
+        }
+    }
+
+    val showControls = (controlsVisible && !scrubbing && autoAdvancePrompt == null) || hasError
     LaunchedEffect(showControls, hasError) {
         if (showControls) {
             lastControlInteractionAt = SystemClock.uptimeMillis()
@@ -404,7 +464,16 @@ internal fun TvPlayer(
             wasSpeedMenuOpen = false
             settingsOpen = false
             wasSettingsOpen = false
-            surfaceFocus.requestFocus()
+            if (autoAdvancePrompt == null) surfaceFocus.requestFocus()
+        }
+    }
+    LaunchedEffect(autoAdvancePrompt != null) {
+        if (autoAdvancePrompt != null) {
+            hadAutoAdvancePrompt = true
+            autoAdvanceFocus.requestFocus()
+        } else if (hadAutoAdvancePrompt) {
+            hadAutoAdvancePrompt = false
+            if (!showControls && !closing) surfaceFocus.requestFocus()
         }
     }
     LaunchedEffect(speedMenuOpen, showControls, hasError) {
@@ -433,7 +502,9 @@ internal fun TvPlayer(
         }
     }
     BackHandler {
-        if (settingsOpen) {
+        if (autoAdvancePrompt != null) {
+            autoAdvancePrompt = null
+        } else if (settingsOpen) {
             settingsOpen = false
             lastControlInteractionAt = SystemClock.uptimeMillis()
         } else if (speedMenuOpen) {
@@ -455,7 +526,7 @@ internal fun TvPlayer(
             if (showControls) {
                 lastControlInteractionAt = SystemClock.uptimeMillis()
             }
-            if (settingsOpen) {
+            if (settingsOpen || autoAdvancePrompt != null) {
                 return@onPreviewKeyEvent false
             }
             val direction = when (code) {
@@ -545,7 +616,7 @@ internal fun TvPlayer(
         },
     ) {
         PlayerSurface(controller, aspectRatioMode, Modifier.fillMaxSize())
-        if (!showControls) {
+        if (!showControls && autoAdvancePrompt == null) {
             Box(Modifier.fillMaxSize().focusRequester(surfaceFocus).focusable())
             if (loadedOnce && showHint) {
                 Text(
@@ -723,6 +794,71 @@ internal fun TvPlayer(
                 scrubbing = scrubbing,
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
+        }
+        autoAdvancePrompt?.takeUnless { hasError || closing }?.let { prompt ->
+            val startLabel = when (prompt.startPlan.kind) {
+                TvAutoAdvanceStartKind.Resume -> stringResource(
+                    R.string.tv_auto_next_from_resume,
+                    formatPlayerPosition(prompt.startPlan.startPositionMs),
+                )
+                TvAutoAdvanceStartKind.SkipIntro -> stringResource(
+                    R.string.tv_auto_next_from_intro_skip,
+                    formatPlayerPosition(prompt.startPlan.startPositionMs),
+                )
+                TvAutoAdvanceStartKind.FromBeginning -> stringResource(R.string.tv_auto_next_from_beginning)
+            }
+            Surface(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 42.dp, bottom = 36.dp)
+                    .widthIn(min = 340.dp, max = 520.dp),
+                shape = RoundedCornerShape(14.dp),
+                color = Color(0xE6141822),
+                contentColor = Color.White,
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.tv_auto_next_countdown, prompt.remainingSeconds),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Text(
+                        text = prompt.target.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = startLabel,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color.White.copy(alpha = 0.85f),
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TvButton(
+                            label = stringResource(R.string.tv_auto_next_play_now),
+                            onClick = { confirmAutoAdvance(prompt.target, forceStartFromBeginning = false) },
+                            modifier = Modifier.focusRequester(autoAdvanceFocus),
+                            translucent = true,
+                        )
+                        if (prompt.startPlan.startPositionMs > 0L) {
+                            TvButton(
+                                label = stringResource(R.string.tv_auto_next_restart),
+                                onClick = { confirmAutoAdvance(prompt.target, forceStartFromBeginning = true) },
+                                translucent = true,
+                            )
+                        }
+                        TvButton(
+                            label = stringResource(R.string.tv_auto_next_cancel),
+                            onClick = { autoAdvancePrompt = null },
+                            translucent = true,
+                        )
+                    }
+                }
+            }
         }
     }
 }

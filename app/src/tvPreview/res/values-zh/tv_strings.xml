@@ -96,4 +96,11 @@
     <string name="tv_status_paused">已暂停</string>
     <string name="tv_status_playing">播放中</string>
     <string name="tv_seek_scrub_hint">松开按键跳转</string>
+    <string name="tv_auto_next_countdown">即将播放 · %1$ds</string>
+    <string name="tv_auto_next_from_resume">从 %1$s 继续</string>
+    <string name="tv_auto_next_from_intro_skip">从 %1$s 开始（跳过片头）</string>
+    <string name="tv_auto_next_from_beginning">从头播放</string>
+    <string name="tv_auto_next_play_now">立即播放</string>
+    <string name="tv_auto_next_restart">从头播放</string>
+    <string name="tv_auto_next_cancel">取消</string>
 </resources>

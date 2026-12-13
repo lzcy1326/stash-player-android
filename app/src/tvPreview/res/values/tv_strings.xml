@@ -96,4 +96,11 @@
     <string name="tv_status_paused">Paused</string>
     <string name="tv_status_playing">Playing</string>
     <string name="tv_seek_scrub_hint">Release to seek</string>
+    <string name="tv_auto_next_countdown">Up next · %1$ds</string>
+    <string name="tv_auto_next_from_resume">Resume from %1$s</string>
+    <string name="tv_auto_next_from_intro_skip">Start from %1$s (skip intro)</string>
+    <string name="tv_auto_next_from_beginning">Start from 00:00</string>
+    <string name="tv_auto_next_play_now">Play now</string>
+    <string name="tv_auto_next_restart">From 00:00</string>
+    <string name="tv_auto_next_cancel">Cancel</string>
 </resources>
