@@ -30,10 +30,15 @@ import androidx.compose.ui.unit.dp
 import gomeng.dev.stashplayer.R
 import gomeng.dev.stashplayer.core.debug.StashDebugLogBuffer
 import gomeng.dev.stashplayer.core.network.AppUpdateChecker
+import gomeng.dev.stashplayer.core.network.AppUpdateDownloadSource
 import gomeng.dev.stashplayer.core.network.AppUpdateInstaller
 import gomeng.dev.stashplayer.core.network.AppUpdateNotice
 import gomeng.dev.stashplayer.core.network.UpdateDownload
 import gomeng.dev.stashplayer.core.network.UpdateDownloadPhase
+import gomeng.dev.stashplayer.core.network.appUpdateDownloadSourceLabelRes
+import gomeng.dev.stashplayer.core.network.availableSources
+import gomeng.dev.stashplayer.core.network.nextSourceAfter
+import gomeng.dev.stashplayer.core.network.sourceById
 import gomeng.dev.stashplayer.core.ui.components.openSupportUrl
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -66,6 +71,7 @@ internal fun TvUpdateScreen(
     var fallbackAttemptedFor by remember { mutableStateOf<Long?>(null) }
     var refresh by remember { mutableIntStateOf(0) }
     var status by remember { mutableStateOf<Int?>(null) }
+    var selectedSourceId by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) { primaryFocus.requestFocus() }
     BackHandler(onBack = onBack)
@@ -114,6 +120,41 @@ internal fun TvUpdateScreen(
         !it.usingGitHubApi && (it.phase == UpdateDownloadPhase.Failed || it.downloadedBytes <= 0)
     }
     val fallbackAsset = matchingNotice?.apkAsset
+    val availableSources = fallbackAsset?.availableSources().orEmpty()
+    val effectiveSourceId = selectedSourceId?.takeIf { id -> availableSources.any { it.id == id } }
+        ?: activeTask?.sourceId?.takeIf { id -> availableSources.any { it.id == id } }
+        ?: availableSources.firstOrNull()?.id
+
+    LaunchedEffect(activeTask?.id, activeTask?.sourceId, availableSources) {
+        val taskSourceId = activeTask?.sourceId
+        if (taskSourceId != null && availableSources.any { it.id == taskSourceId }) {
+            selectedSourceId = taskSourceId
+        }
+    }
+
+    suspend fun startDownload(
+        release: AppUpdateNotice,
+        source: AppUpdateDownloadSource,
+        replaceStalled: UpdateDownload? = null,
+        forceReplace: Boolean = false,
+    ): UpdateDownload? {
+        val asset = release.apkAsset ?: return null
+        val next = withContext(Dispatchers.IO) {
+            installer.enqueue(
+                currentVersion = currentVersion,
+                version = release.latestVersionName,
+                asset = asset.copy(downloadUrl = source.downloadUrl),
+                replaceStalled = replaceStalled,
+                sourceId = source.id,
+                forceReplace = forceReplace,
+            )
+        }
+        selectedSourceId = source.id
+        stalled = false
+        task = next
+        refresh++
+        return next
+    }
 
     LaunchedEffect(fallbackTask?.id, fallbackAsset) {
         if (fallbackTask == null || fallbackAsset == null || fallbackAttemptedFor == fallbackTask.id || starting) {
@@ -122,13 +163,23 @@ internal fun TvUpdateScreen(
         fallbackAttemptedFor = fallbackTask.id
         switchingSource = true
         try {
+            val nextSource = fallbackAsset.nextSourceAfter(fallbackTask.sourceId)
+            if (nextSource != null) {
+                startDownload(
+                    release = matchingNotice,
+                    source = nextSource,
+                    replaceStalled = fallbackTask,
+                )
+                return@LaunchedEffect
+            }
             val url = checker.fetchAlternateDownloadUrl(fallbackAsset) ?: return@LaunchedEffect
             val next = withContext(Dispatchers.IO) {
                 installer.enqueue(
-                    currentVersion,
-                    fallbackTask.version,
-                    fallbackAsset.copy(downloadUrl = url),
+                    currentVersion = currentVersion,
+                    version = fallbackTask.version,
+                    asset = fallbackAsset.copy(downloadUrl = url),
                     replaceStalled = fallbackTask,
+                    sourceId = "github_api",
                 )
             }
             if (next.id != fallbackTask.id) {
@@ -172,6 +223,41 @@ internal fun TvUpdateScreen(
         }
         matchingNotice?.changelog?.let { changelog ->
             Text(changelog, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+
+        if (matchingNotice != null && availableSources.size > 1 && phase != UpdateDownloadPhase.Complete) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                availableSources.forEach { source ->
+                    val isSelected = source.id == effectiveSourceId
+                    TvButton(
+                        label = stringResource(appUpdateDownloadSourceLabelRes(source.kind)),
+                        selected = isSelected,
+                        enabled = loaded && !checking && !starting && !switchingSource,
+                        onClick = {
+                            selectedSourceId = source.id
+                            if (activeTask != null && (!isSelected || retryTask != null)) {
+                                status = null
+                                starting = true
+                                scope.launch {
+                                    try {
+                                        startDownload(
+                                            release = matchingNotice,
+                                            source = source,
+                                            forceReplace = true,
+                                        )
+                                    } catch (cancelled: CancellationException) {
+                                        throw cancelled
+                                    } catch (_: Exception) {
+                                        status = R.string.settings_support_update_retry_message
+                                    } finally {
+                                        starting = false
+                                    }
+                                }
+                            }
+                        },
+                    )
+                }
+            }
         }
 
         val messageRes = when {
@@ -241,11 +327,11 @@ internal fun TvUpdateScreen(
                                     notice = release
                                     val asset = release?.apkAsset
                                     if (shouldDownload && release != null && asset != null) {
-                                        task = withContext(Dispatchers.IO) {
-                                            installer.enqueue(currentVersion, release.latestVersionName, asset, replaceStalled = retryTask)
-                                        }
-                                        stalled = false
-                                        refresh++
+                                        startDownload(
+                                            release = release,
+                                            source = asset.sourceById(effectiveSourceId),
+                                            replaceStalled = retryTask,
+                                        )
                                     } else if (release == null) {
                                         status = R.string.settings_support_update_up_to_date
                                     }

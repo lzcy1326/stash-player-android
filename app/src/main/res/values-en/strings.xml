@@ -442,6 +442,9 @@
     <string name="settings_support_update_changelog_empty">This release does not include visible changelist text.</string>
     <string name="settings_support_update_changelog_close">Close</string>
     <string name="settings_support_update_open_action">Releases</string>
+    <string name="settings_support_update_source_mirror_1">Mirror 1</string>
+    <string name="settings_support_update_source_mirror_2">Mirror 2</string>
+    <string name="settings_support_update_source_github">GitHub</string>
     <string name="settings_support_issue_title">Report issue</string>
     <string name="settings_support_issue_description">Report issues or check progress in GitHub Issues.</string>
     <string name="settings_support_link_open_failed">Could not open the link.</string>

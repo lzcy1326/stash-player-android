@@ -13,14 +13,64 @@ import java.util.concurrent.TimeUnit
 const val STASH_ANDROID_RELEASES_URL = "https://github.com/lzcy1326/stash-player-android/releases"
 const val STASH_ANDROID_LATEST_RELEASE_API_URL =
     "https://raw.githubusercontent.com/lzcy1326/stash-player-android/main/updates/channels.json"
+internal val STASH_ANDROID_CHANNEL_MANIFEST_URLS = listOf(
+    "https://gh-proxy.org/$STASH_ANDROID_LATEST_RELEASE_API_URL",
+    "https://cdn.gh-proxy.org/$STASH_ANDROID_LATEST_RELEASE_API_URL",
+    "https://cdn.jsdelivr.net/gh/lzcy1326/stash-player-android@main/updates/channels.json",
+    STASH_ANDROID_LATEST_RELEASE_API_URL,
+)
+internal val DEFAULT_APK_MIRROR_PREFIXES = listOf(
+    "https://gh-proxy.org/",
+    "https://cdn.gh-proxy.org/",
+)
 private const val GITHUB_RELEASE_API = "https://api.github.com/repos/lzcy1326/stash-player-android/releases"
 internal const val GITHUB_RELEASE_ASSET_API_PREFIX = "$GITHUB_RELEASE_API/assets/"
+
+enum class AppUpdateDownloadSourceKind {
+    MirrorPrimary,
+    MirrorSecondary,
+    GitHubDirect,
+}
+
+data class AppUpdateDownloadSource(
+    val id: String,
+    val kind: AppUpdateDownloadSourceKind,
+    val downloadUrl: String,
+)
 
 data class AppUpdateApkAsset(
     val name: String,
     val downloadUrl: String,
     val sizeBytes: Long? = null,
+    val sha256: String? = null,
+    val sources: List<AppUpdateDownloadSource> = emptyList(),
 )
+
+fun AppUpdateApkAsset.availableSources(): List<AppUpdateDownloadSource> =
+    if (sources.isNotEmpty()) {
+        sources
+    } else {
+        listOf(
+            AppUpdateDownloadSource(
+                id = "github_direct",
+                kind = AppUpdateDownloadSourceKind.GitHubDirect,
+                downloadUrl = downloadUrl,
+            ),
+        )
+    }
+
+fun AppUpdateApkAsset.sourceById(sourceId: String?): AppUpdateDownloadSource {
+    val all = availableSources()
+    return sourceId?.let { target -> all.firstOrNull { it.id == target } } ?: all.first()
+}
+
+fun AppUpdateApkAsset.nextSourceAfter(currentSourceId: String?): AppUpdateDownloadSource? {
+    val all = availableSources()
+    if (all.isEmpty()) return null
+    val index = currentSourceId?.let { id -> all.indexOfFirst { it.id == id } } ?: -1
+    val nextIndex = if (index >= 0) index + 1 else 1
+    return all.getOrNull(nextIndex)
+}
 
 data class AppUpdateRelease(
     val versionName: String,
@@ -43,18 +93,35 @@ class AppUpdateChecker(
     private val channel: String = "phone",
 ) {
     suspend fun fetchLatestRelease(): AppUpdateRelease = withContext(Dispatchers.IO) {
-        val request = Request.Builder()
-            .url(latestReleaseApiUrl)
-            .header("Accept", "application/vnd.github+json")
-            .header("User-Agent", "Stash-Android-Player")
-            .build()
-        client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) {
-                throw IllegalStateException("Latest release request failed: HTTP ${response.code}")
-            }
-            parseChannelUpdate(response.body?.string().orEmpty(), channel)
-                ?: throw IllegalStateException("Latest release response is missing version data")
+        val candidateUrls = if (latestReleaseApiUrl == STASH_ANDROID_LATEST_RELEASE_API_URL) {
+            STASH_ANDROID_CHANNEL_MANIFEST_URLS
+        } else {
+            listOf(latestReleaseApiUrl)
         }
+        var lastFailure: Exception? = null
+        for (url in candidateUrls) {
+            try {
+                val request = Request.Builder()
+                    .url(url)
+                    .header("Accept", "application/json")
+                    .header("User-Agent", "Stash-Android-Player")
+                    .build()
+                val call = client.newCall(request)
+                call.timeout().timeout(8, TimeUnit.SECONDS)
+                call.execute().use { response ->
+                    if (!response.isSuccessful) {
+                        throw IllegalStateException("Latest release request failed: HTTP ${response.code}")
+                    }
+                    return@withContext parseChannelUpdate(response.body?.string().orEmpty(), channel)
+                        ?: throw IllegalStateException("Latest release response is missing version data")
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                lastFailure = failure
+            }
+        }
+        throw lastFailure ?: IllegalStateException("Latest release request failed")
     }
 
     suspend fun checkForUpdate(currentVersionName: String): AppUpdateNotice? {
@@ -105,13 +172,50 @@ fun parseChannelUpdate(json: String, channel: String): AppUpdateRelease? {
     val releaseUrl = entry.releaseUrl?.takeIf {
         it.startsWith("https://github.com/lzcy1326/stash-player-android/releases/tag/")
     } ?: return null
+    val rawSha256 = entry.sha256?.trim()?.takeIf { it.isNotEmpty() }
+    val normalizedSha256 = if (rawSha256 == null) {
+        null
+    } else if (sha256Pattern.matches(rawSha256)) {
+        rawSha256.lowercase()
+    } else {
+        return null
+    }
+    val validMirrorUrls = (entry.mirrorUrls?.filter {
+        it.startsWith("https://") && it.endsWith("/$url")
+    } ?: DEFAULT_APK_MIRROR_PREFIXES.map { "$it$url" })
+        .distinct()
+        .take(2)
+    val sources = buildList {
+        validMirrorUrls.forEachIndexed { index, mirrorUrl ->
+            val (id, kind) = if (index == 0) {
+                "mirror_1" to AppUpdateDownloadSourceKind.MirrorPrimary
+            } else {
+                "mirror_2" to AppUpdateDownloadSourceKind.MirrorSecondary
+            }
+            add(AppUpdateDownloadSource(id = id, kind = kind, downloadUrl = mirrorUrl))
+        }
+        add(
+            AppUpdateDownloadSource(
+                id = "github_direct",
+                kind = AppUpdateDownloadSourceKind.GitHubDirect,
+                downloadUrl = url,
+            ),
+        )
+    }
     return AppUpdateRelease(
         versionName = version,
         releaseUrl = releaseUrl,
         changelog = entry.notes?.trim()?.takeIf { it.isNotEmpty() },
-        apkAsset = AppUpdateApkAsset(name = url.substringAfterLast('/'), downloadUrl = url),
+        apkAsset = AppUpdateApkAsset(
+            name = url.substringAfterLast('/'),
+            downloadUrl = url,
+            sha256 = normalizedSha256,
+            sources = sources,
+        ),
     )
 }
+
+private val sha256Pattern = Regex("^[0-9a-fA-F]{64}$")
 
 private data class ChannelManifest(val phone: ChannelEntry? = null, val tv: ChannelEntry? = null)
 private data class ChannelEntry(
@@ -120,6 +224,8 @@ private data class ChannelEntry(
     val apkUrl: String? = null,
     val releaseUrl: String? = null,
     val notes: String? = null,
+    val sha256: String? = null,
+    val mirrorUrls: List<String>? = null,
 )
 
 fun parseGitHubLatestRelease(json: String): AppUpdateRelease? {

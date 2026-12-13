@@ -6,12 +6,22 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Environment
 import android.provider.Settings
+import androidx.annotation.StringRes
+import gomeng.dev.stashplayer.R
 import java.io.File
+import java.security.MessageDigest
 import java.util.UUID
 
 private const val APK_MIME_TYPE = "application/vnd.android.package-archive"
 
 internal enum class UpdateDownloadPhase { Pending, Downloading, Waiting, Complete, Failed }
+
+@StringRes
+internal fun appUpdateDownloadSourceLabelRes(kind: AppUpdateDownloadSourceKind): Int = when (kind) {
+    AppUpdateDownloadSourceKind.MirrorPrimary -> R.string.settings_support_update_source_mirror_1
+    AppUpdateDownloadSourceKind.MirrorSecondary -> R.string.settings_support_update_source_mirror_2
+    AppUpdateDownloadSourceKind.GitHubDirect -> R.string.settings_support_update_source_github
+}
 
 internal data class UpdateDownload(
     val id: Long,
@@ -20,6 +30,7 @@ internal data class UpdateDownload(
     val downloadedBytes: Long = 0,
     val totalBytes: Long = -1,
     val usingGitHubApi: Boolean = false,
+    val sourceId: String? = null,
 )
 
 internal class AppUpdateInstaller(context: Context) {
@@ -36,9 +47,16 @@ internal class AppUpdateInstaller(context: Context) {
             return@synchronized null
         }
         val usingGitHubApi = prefs.getBoolean("usingGitHubApi", false)
+        val sourceId = prefs.getString("sourceId", null)
         manager.query(DownloadManager.Query().setFilterById(id)).use { cursor ->
             if (!cursor.moveToFirst()) {
-                return@synchronized UpdateDownload(id, version, UpdateDownloadPhase.Failed, usingGitHubApi = usingGitHubApi)
+                return@synchronized UpdateDownload(
+                    id,
+                    version,
+                    UpdateDownloadPhase.Failed,
+                    usingGitHubApi = usingGitHubApi,
+                    sourceId = sourceId,
+                )
             }
             fun column(name: String) = cursor.getColumnIndexOrThrow(name)
             val phase = when (cursor.getInt(column(DownloadManager.COLUMN_STATUS))) {
@@ -53,10 +71,13 @@ internal class AppUpdateInstaller(context: Context) {
                 else -> UpdateDownloadPhase.Failed
             }
             UpdateDownload(
-                id, version, phase,
+                id,
+                version,
+                phase,
                 cursor.getLong(column(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)),
                 cursor.getLong(column(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)),
                 usingGitHubApi,
+                sourceId,
             )
         }
     }
@@ -66,11 +87,13 @@ internal class AppUpdateInstaller(context: Context) {
         version: String,
         asset: AppUpdateApkAsset,
         replaceStalled: UpdateDownload? = null,
+        sourceId: String? = null,
+        forceReplace: Boolean = false,
     ): UpdateDownload =
         synchronized(lock) {
             require(isAppUpdateAvailable(currentVersion, version))
             val previous = current(currentVersion)
-            if (previous != null) {
+            if (previous != null && !forceReplace) {
                 if (replaceStalled != null && replaceStalled.id != previous.id) return@synchronized previous
                 if (previous.phase == UpdateDownloadPhase.Complete) return@synchronized previous
                 if (previous.phase != UpdateDownloadPhase.Failed &&
@@ -82,6 +105,7 @@ internal class AppUpdateInstaller(context: Context) {
             check(updates.isDirectory || updates.mkdirs())
             val path = "updates/${UUID.randomUUID()}.apk"
             val usingGitHubApi = asset.downloadUrl.startsWith(GITHUB_RELEASE_ASSET_API_PREFIX)
+            val effectiveSourceId = sourceId ?: asset.sources.firstOrNull { it.downloadUrl == asset.downloadUrl }?.id
             val request = DownloadManager.Request(Uri.parse(asset.downloadUrl))
                 .setDestinationInExternalFilesDir(app, Environment.DIRECTORY_DOWNLOADS, path)
                 .setTitle(asset.name)
@@ -94,13 +118,21 @@ internal class AppUpdateInstaller(context: Context) {
                     .putString("version", version)
                     .putString("path", path)
                     .putBoolean("usingGitHubApi", usingGitHubApi)
+                    .putString("sourceId", effectiveSourceId)
+                    .putString("sha256", asset.sha256?.lowercase().orEmpty())
                     .commit()
             ) {
                 manager.remove(id)
                 error("Could not save the update task")
             }
             if (previous != null) runCatching { manager.remove(previous.id) }
-            UpdateDownload(id, version, UpdateDownloadPhase.Pending, usingGitHubApi = usingGitHubApi)
+            UpdateDownload(
+                id,
+                version,
+                UpdateDownloadPhase.Pending,
+                usingGitHubApi = usingGitHubApi,
+                sourceId = effectiveSourceId,
+            )
         }
 
     private fun expectedArchive(version: String): Boolean {
@@ -109,7 +141,19 @@ internal class AppUpdateInstaller(context: Context) {
         val file = File(directory, path)
         if (!file.isFile) return false
         val archive = app.packageManager.getPackageArchiveInfo(file.absolutePath, 0) ?: return false
-        return archive.packageName == app.packageName && archive.versionName == version
+        if (archive.packageName != app.packageName || archive.versionName != version) return false
+        val expectedSha256 = prefs.getString("sha256", null)?.trim()?.takeIf { it.isNotEmpty() } ?: return true
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val read = input.read(buffer)
+                if (read <= 0) break
+                digest.update(buffer, 0, read)
+            }
+        }
+        val actualSha256 = digest.digest().joinToString("") { byte -> "%02x".format(byte) }
+        return actualSha256.equals(expectedSha256, ignoreCase = true)
     }
 
     fun canRequestPackageInstalls(): Boolean = app.packageManager.canRequestPackageInstalls()

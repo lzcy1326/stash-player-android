@@ -104,4 +104,110 @@ class AppUpdateVersionComparisonTest {
         assertTrue(isAppUpdateAvailable("1.14.1-lzcy1.6.0-tv-mvp", "1.15.0-lzcy1.6.0"))
         assertFalse(isAppUpdateAvailable("1.15.0-lzcy1.6.0-tv-mvp", "1.15.0-lzcy1.6.0"))
     }
+
+    @Test
+    fun channelManifestParsesMirrorsSha256AndFiltersUntrustedUrls() {
+        val validSha = "a".repeat(64)
+        val apkUrl = "https://github.com/lzcy1326/stash-player-android/releases/download/tv-v1.15.0-lzcy1.7.1/StashPlayer-TV-1.15.0-lzcy1.7.1.apk"
+        val manifest = """
+            {
+              "tv": {
+                "versionName": "1.15.0-lzcy1.7.1",
+                "versionCode": 65010701,
+                "apkUrl": "$apkUrl",
+                "releaseUrl": "https://github.com/lzcy1326/stash-player-android/releases/tag/tv-v1.15.0-lzcy1.7.1",
+                "sha256": "${validSha.uppercase()}",
+                "mirrorUrls": [
+                  "https://evil.example/other.apk",
+                  "https://gh-proxy.org/$apkUrl",
+                  "https://cdn.gh-proxy.org/$apkUrl"
+                ]
+              }
+            }
+        """.trimIndent()
+        val release = parseChannelUpdate(manifest, "tv")
+        val asset = requireNotNull(release?.apkAsset)
+        assertEquals(validSha, asset.sha256)
+        assertEquals(
+            listOf(
+                AppUpdateDownloadSource("mirror_1", AppUpdateDownloadSourceKind.MirrorPrimary, "https://gh-proxy.org/$apkUrl"),
+                AppUpdateDownloadSource("mirror_2", AppUpdateDownloadSourceKind.MirrorSecondary, "https://cdn.gh-proxy.org/$apkUrl"),
+                AppUpdateDownloadSource("github_direct", AppUpdateDownloadSourceKind.GitHubDirect, apkUrl),
+            ),
+            asset.availableSources(),
+        )
+        assertEquals("mirror_2", asset.nextSourceAfter("mirror_1")?.id)
+        assertEquals("github_direct", asset.nextSourceAfter("mirror_2")?.id)
+        assertEquals(null, asset.nextSourceAfter("github_direct"))
+
+        val invalidShaManifest = manifest.replace(validSha.uppercase(), "not-a-sha256")
+        assertEquals(null, parseChannelUpdate(invalidShaManifest, "tv"))
+    }
+
+    @Test
+    fun channelManifestSynthesizesDefaultMirrorsWhenOmitted() {
+        val apkUrl = "https://github.com/lzcy1326/stash-player-android/releases/download/phone-v1.15.0-lzcy1.7.0/StashPlayer-Mobile-1.15.0-lzcy1.7.0.apk"
+        val manifest = """
+            {
+              "phone": {
+                "versionName": "1.15.0-lzcy1.7.0",
+                "versionCode": 65010700,
+                "apkUrl": "$apkUrl",
+                "releaseUrl": "https://github.com/lzcy1326/stash-player-android/releases/tag/phone-v1.15.0-lzcy1.7.0"
+              }
+            }
+        """.trimIndent()
+        val asset = requireNotNull(parseChannelUpdate(manifest, "phone")?.apkAsset)
+        assertEquals(
+            listOf(
+                "https://gh-proxy.org/$apkUrl",
+                "https://cdn.gh-proxy.org/$apkUrl",
+                apkUrl,
+            ),
+            asset.availableSources().map { it.downloadUrl },
+        )
+    }
+
+    @Test
+    fun fetchLatestReleaseFallsBackAcrossManifestMirrors() = runBlocking {
+        val apkUrl = "https://github.com/lzcy1326/stash-player-android/releases/download/tv-v1.15.0-lzcy1.7.1/StashPlayer-TV-1.15.0-lzcy1.7.1.apk"
+        val bodyJson = """
+            {
+              "tv": {
+                "versionName": "1.15.0-lzcy1.7.1",
+                "versionCode": 65010701,
+                "apkUrl": "$apkUrl",
+                "releaseUrl": "https://github.com/lzcy1326/stash-player-android/releases/tag/tv-v1.15.0-lzcy1.7.1"
+              }
+            }
+        """.trimIndent()
+        val requestedUrls = mutableListOf<String>()
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            val requestUrl = chain.request().url.toString()
+            requestedUrls.add(requestUrl)
+            if (requestUrl.contains("cdn.jsdelivr.net")) {
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body(bodyJson.toResponseBody("application/json".toMediaType()))
+                    .build()
+            } else {
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(502)
+                    .message("Bad Gateway")
+                    .body("".toResponseBody("text/plain".toMediaType()))
+                    .build()
+            }
+        }.build()
+        val release = AppUpdateChecker(client = client, channel = "tv").fetchLatestRelease()
+        assertEquals("1.15.0-lzcy1.7.1", release.versionName)
+        assertEquals(3, requestedUrls.size)
+        assertTrue(requestedUrls[0].startsWith("https://gh-proxy.org/"))
+        assertTrue(requestedUrls[1].startsWith("https://cdn.gh-proxy.org/"))
+        assertTrue(requestedUrls[2].startsWith("https://cdn.jsdelivr.net/"))
+    }
 }

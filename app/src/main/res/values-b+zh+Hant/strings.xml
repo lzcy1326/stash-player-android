@@ -442,6 +442,9 @@
     <string name="settings_support_update_changelog_empty">此版本不包括可見的更改清單文字。</string>
     <string name="settings_support_update_changelog_close">關閉</string>
     <string name="settings_support_update_open_action">發布</string>
+    <string name="settings_support_update_source_mirror_1">加速節點 1</string>
+    <string name="settings_support_update_source_mirror_2">加速節點 2</string>
+    <string name="settings_support_update_source_github">GitHub 官方</string>
     <string name="settings_support_issue_title">報告問題</string>
     <string name="settings_support_issue_description">在 GitHub 問題中回報問題或查看進度。</string>
     <string name="settings_support_link_open_failed">無法開啟連結。</string>
