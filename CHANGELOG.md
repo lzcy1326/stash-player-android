@@ -4,6 +4,18 @@ All notable changes to Stash Android Player are documented here.
 
 When bumping `versionName`, add a new section for the release version and summarize the changes since the previous version. Use the matching section for the GitHub Release notes.
 
+## 手机端 [1.15.0-lzcy1.7.2] - 2026-12-14
+
+- **应用内更新接入国内加速节点**：检查更新与安装包下载默认优先走国内加速节点，支持在更新卡片上自由切换加速节点或 GitHub 官方源，节点异常或卡顿时自动切换备用源。
+- **支持仓库远端发布加速节点与 SHA-256 校验**：加速节点列表改为从仓库 `updates/mirrors.json` 动态拉取，可随时在线增删或调整节点；下载完成后校验包名、版本与 SHA-256 指纹再发起安装。
+- **修复下载切后台恢复与统一速率单位**：退出或重建设置页后恢复下载任务时同步保留节点列表与选中状态；速率与大小显示统一为规范的 `KB/s`、`MB/s` 格式。
+
+## 电视端 [1.15.0-lzcy1.7.2] - 2026-12-14
+
+- **电视端更新接入国内加速节点与远端发布**：检查更新与安装包下载优先使用从仓库 `updates/mirrors.json` 动态下发的国内加速节点，遥控器可直接切换节点或 GitHub 官方源，异常时自动切换备用源并校验 SHA-256。
+- **修复退出后台后节点选择消失**：缓存并后台刷新当前更新任务对应的节点列表，下载中离开页面或切后台返回后仍保留节点切换入口与选中高亮，多节点自动换行排布。
+- **统一速率与大小单位格式**：下载进度旁的速率与大小统一改为规范的 `KB/s`、`MB/s` 格式。
+
 ## 电视端 [1.15.0-lzcy1.7.1] - 2026-12-13
 
 - **自动连播增加 5 秒倒计时提示**：播完切集前预查下一集进度，右下角半透明卡片展示下一集标题及预计起播位置（`从 xx:xx 继续` / 跳过片头 / 从头播放）。
