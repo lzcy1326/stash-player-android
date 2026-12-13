@@ -1,18 +1,18 @@
 {
   "phone": {
-    "versionName": "1.15.0-lzcy1.7.0",
-    "versionCode": 65010700,
-    "apkUrl": "https://github.com/lzcy1326/stash-player-android/releases/download/phone-v1.15.0-lzcy1.7.0/StashPlayer-Mobile-1.15.0-lzcy1.7.0.apk",
-    "releaseUrl": "https://github.com/lzcy1326/stash-player-android/releases/tag/phone-v1.15.0-lzcy1.7.0",
-    "sha256": "6370261b6953b1e67b8ae7b2686e5b8d233d526449e597ea50ab7e446fa21a33",
-    "notes": "重构竖横屏播放器布局与右侧窄幅四档倍速面板，快进预览改为透明紧凑样式，长按倍速默认改为 2.0x，并完善电视扫码配对排查提示。"
-  },
-  "tv": {
     "versionName": "1.15.0-lzcy1.7.1",
     "versionCode": 65010701,
-    "apkUrl": "https://github.com/lzcy1326/stash-player-android/releases/download/tv-v1.15.0-lzcy1.7.1/StashPlayer-TV-1.15.0-lzcy1.7.1.apk",
-    "releaseUrl": "https://github.com/lzcy1326/stash-player-android/releases/tag/tv-v1.15.0-lzcy1.7.1",
-    "sha256": "8af31318d85585937a738eb8ec49f4ac77617d9093c6ef3c6ab3d2c2dba746d3",
-    "notes": "自动连播增加 5 秒倒计时浮层，显示下一集标题与预计起播时间，支持倒计时内按遥控器取消或选择从 00:00 从头播放。"
+    "apkUrl": "https://github.com/lzcy1326/stash-player-android/releases/download/phone-v1.15.0-lzcy1.7.1/StashPlayer-Mobile-1.15.0-lzcy1.7.1.apk",
+    "releaseUrl": "https://github.com/lzcy1326/stash-player-android/releases/tag/phone-v1.15.0-lzcy1.7.1",
+    "sha256": "1b470734ba8c26f827e5e13069bc86b8815aa330b779b6af07c4197e36f29343",
+    "notes": "应用内更新接入国内加速节点与仓库远端节点配置，支持手动切源、自动回退与 SHA-256 校验，修复切后台恢复节点列表丢失并统一速率显示为 KB/s、MB/s。"
+  },
+  "tv": {
+    "versionName": "1.15.0-lzcy1.7.2",
+    "versionCode": 65010702,
+    "apkUrl": "https://github.com/lzcy1326/stash-player-android/releases/download/tv-v1.15.0-lzcy1.7.2/StashPlayer-TV-1.15.0-lzcy1.7.2.apk",
+    "releaseUrl": "https://github.com/lzcy1326/stash-player-android/releases/tag/tv-v1.15.0-lzcy1.7.2",
+    "sha256": "96f3c84e0c5652e1d947804b96e21de8f1306c8c5a729fabb0f069f71506bd34",
+    "notes": "电视端更新接入国内加速节点与仓库远端节点配置，修复退出后台返回后节点选择消失问题，支持遥控器切源与 SHA-256 校验，统一速率单位为 KB/s、MB/s。"
   }
 }
