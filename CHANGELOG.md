@@ -4,7 +4,7 @@ All notable changes to Stash Android Player are documented here.
 
 When bumping `versionName`, add a new section for the release version and summarize the changes since the previous version. Use the matching section for the GitHub Release notes.
 
-## 手机端 [1.15.0-lzcy1.7.2] - 2026-12-14
+## 手机端 [1.15.0-lzcy1.7.1] - 2026-12-14
 
 - **应用内更新接入国内加速节点**：检查更新与安装包下载默认优先走国内加速节点，支持在更新卡片上自由切换加速节点或 GitHub 官方源，节点异常或卡顿时自动切换备用源。
 - **支持仓库远端发布加速节点与 SHA-256 校验**：加速节点列表改为从仓库 `updates/mirrors.json` 动态拉取，可随时在线增删或调整节点；下载完成后校验包名、版本与 SHA-256 指纹再发起安装。
