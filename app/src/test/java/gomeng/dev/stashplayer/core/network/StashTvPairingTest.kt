@@ -39,21 +39,22 @@ class StashTvPairingTest {
                 apiKey = "sample-api-key",
                 authMode = StashServerAuthMode.ApiKey,
             )
-            val received = mutableListOf<StashServerProfile>()
+            val received = mutableListOf<StashTvPairingTransfer>()
             val listening = async {
                 receiver.receive {
                     received += it
                     if (received.size == 1) StashTvPairingResult.Rejected else StashTvPairingResult.Saved
                 }
             }
+            val transfer = StashTvPairingTransfer(profile, persist = true)
             val wrongKey = StashTvPairingCode.create(receiver.code.address, receiver.code.port)
-            assertTrue(runCatching { pairStashProfileWithTv(wrongKey) { profile } }.exceptionOrNull() is GeneralSecurityException)
-            assertEquals(StashTvPairingResult.Rejected, pairStashProfileWithTv(receiver.code) { profile })
+            assertTrue(runCatching { pairStashProfileWithTv(wrongKey) { transfer } }.exceptionOrNull() is GeneralSecurityException)
+            assertEquals(StashTvPairingResult.Rejected, pairStashProfileWithTv(receiver.code) { transfer })
             assertFalse(listening.isCompleted)
-            assertEquals(StashTvPairingResult.Saved, pairStashProfileWithTv(receiver.code) { profile })
+            assertEquals(StashTvPairingResult.Saved, pairStashProfileWithTv(receiver.code) { transfer })
             assertTrue(listening.await())
-            assertEquals(listOf(profile, profile), received)
-            assertTrue(runCatching { pairStashProfileWithTv(receiver.code) { profile } }.exceptionOrNull() is IOException)
+            assertEquals(listOf(transfer, transfer), received)
+            assertTrue(runCatching { pairStashProfileWithTv(receiver.code) { transfer } }.exceptionOrNull() is IOException)
         }
     }
 
@@ -62,8 +63,8 @@ class StashTvPairingTest {
         withTimeout(10_000) {
             StashTvPairingReceiver(address("127.0.0.1")).use { receiver ->
                 val states = Channel<Boolean>(Channel.UNLIMITED)
-                val saved = CompletableDeferred<StashServerProfile>()
-                val profile = StashServerProfile(baseUrl = "https://stash.example.org")
+                val saved = CompletableDeferred<StashTvPairingTransfer>()
+                val transfer = StashTvPairingTransfer(StashServerProfile(baseUrl = "https://stash.example.org"), persist = true)
                 val listening = async {
                     receiver.receive(onClaimChanged = { states.send(it) }) {
                         saved.complete(it)
@@ -71,7 +72,7 @@ class StashTvPairingTest {
                     }
                 }
 
-                val decision = CompletableDeferred<StashServerProfile?>()
+                val decision = CompletableDeferred<StashTvPairingTransfer?>()
                 val firstPhone = async { pairStashProfileWithTv(receiver.code) { decision.await() } }
                 assertTrue(states.receive())
                 assertFalse(saved.isCompleted)
@@ -80,13 +81,13 @@ class StashTvPairingTest {
                 assertFalse(states.receive())
                 assertFalse(saved.isCompleted)
 
-                val confirmed = CompletableDeferred<StashServerProfile>()
+                val confirmed = CompletableDeferred<StashTvPairingTransfer>()
                 val secondPhone = async { pairStashProfileWithTv(receiver.code) { confirmed.await() } }
                 assertTrue(states.receive())
                 assertFalse(saved.isCompleted)
-                confirmed.complete(profile)
+                confirmed.complete(transfer)
                 assertEquals(StashTvPairingResult.Saved, secondPhone.await())
-                assertEquals(profile, saved.await())
+                assertEquals(transfer, saved.await())
                 assertTrue(listening.await())
             }
         }
@@ -98,6 +99,39 @@ class StashTvPairingTest {
         val frame = code.seal("secret".toByteArray(), "profile", byteArrayOf(1))
         assertThrows(GeneralSecurityException::class.java) {
             code.open(frame, "profile", byteArrayOf(2))
+        }
+    }
+
+    @Test
+    fun sessionOnlyPairingUsesEphemeralPurposeAndConsumesCode() {
+        runBlocking {
+            StashTvPairingReceiver(address("127.0.0.1")).use { receiver ->
+                val profile = StashServerProfile(
+                    name = "Temp",
+                    baseUrl = "https://stash.example.org",
+                    apiKey = "ephemeral-key",
+                    authMode = StashServerAuthMode.ApiKey,
+                )
+                val received = mutableListOf<StashTvPairingTransfer>()
+                val listening = async {
+                    receiver.receive {
+                        received += it
+                        if (it.persist) StashTvPairingResult.Saved else StashTvPairingResult.SessionOnly
+                    }
+                }
+                val transfer = StashTvPairingTransfer(profile, persist = false)
+                assertEquals(StashTvPairingResult.SessionOnly, pairStashProfileWithTv(receiver.code) { transfer })
+                assertTrue(listening.await())
+                assertEquals(listOf(transfer), received)
+                assertFalse(received.single().persist)
+                assertTrue(runCatching { pairStashProfileWithTv(receiver.code) { transfer } }.exceptionOrNull() is IOException)
+            }
+        }
+
+        val code = StashTvPairingCode.create(address("192.168.1.12"), 42000)
+        val ephemeralFrame = code.seal("secret".toByteArray(), "profile-ephemeral", byteArrayOf(1))
+        assertThrows(GeneralSecurityException::class.java) {
+            code.open(ephemeralFrame, "profile", byteArrayOf(1))
         }
     }
 

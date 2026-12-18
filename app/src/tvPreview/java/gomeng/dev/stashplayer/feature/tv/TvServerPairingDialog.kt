@@ -95,19 +95,25 @@ internal fun TvServerPairingDialog(
                     var saved: TvConnectedServer? = null
                     receiver.receive(onClaimChanged = { value ->
                         withContext(Dispatchers.Main) { claimed = value }
-                    }) { draft ->
+                    }) { transfer ->
                         withContext(Dispatchers.Main) {
                             checking = true
                             error = null
-                            receivedTarget = formatPairingTargetHost(draft.normalizedBaseUrl())
+                            receivedTarget = formatPairingTargetHost(transfer.profile.normalizedBaseUrl())
                             failureStage = TvPairingFailureStage.None
                             showTroubleshoot = false
                         }
                         try {
-                            val result = connectTvServer(draft)
-                            saveProfile(result.saved)
-                            saved = result
-                            StashTvPairingResult.Saved
+                            val result = connectTvServer(transfer.profile)
+                            if (transfer.persist) {
+                                saveProfile(result.saved)
+                            }
+                            saved = result.copy(persisted = transfer.persist)
+                            if (transfer.persist) {
+                                StashTvPairingResult.Saved
+                            } else {
+                                StashTvPairingResult.SessionOnly
+                            }
                         } catch (failure: CancellationException) {
                             throw failure
                         } catch (failure: Exception) {

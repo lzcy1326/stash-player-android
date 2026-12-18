@@ -5,12 +5,15 @@
     <string name="tv_pairing_connecting">正在连接电视…</string>
     <string name="tv_pairing_confirm_title">已扫码</string>
     <string name="tv_pairing_confirm_message">是否将「%1$s」已保存的服务器配置和认证信息发送到这台电视？</string>
+    <string name="tv_pairing_session_only">仅本次生效（电视关闭或重启后失效）</string>
     <string name="tv_pairing_confirm_send">确认发送</string>
     <string name="tv_pairing_cancel">取消</string>
     <string name="tv_pairing_confirmation_expired">配对已超时，请在电视上刷新二维码后重新扫描。</string>
     <string name="tv_pairing_sending">正在发送到电视…</string>
     <string name="tv_pairing_invalid">请扫描 Stash Player TV 显示的配对二维码。</string>
     <string name="tv_pairing_saved">电视已连接服务器并保存配置。</string>
+    <string name="tv_pairing_connected_session_only">电视已临时连接，未保存配置，关闭或重启电视端后失效。</string>
     <string name="tv_pairing_rejected">电视已收到配置，但无法连接 Stash，请查看电视上的提示。</string>
     <string name="tv_pairing_send_failed">电视未收到配置，请确认手机和电视未连接访客 Wi-Fi 且路由器未开启客户端隔离（同名 Wi-Fi 下也可能无法互通），然后扫描新二维码重试。</string>
+    <string name="tv_pairing_session_only_failed">临时配对失败，请确认电视端已更新到最新版本且局域网互通后重试。</string>
 </resources>

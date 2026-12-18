@@ -15,7 +15,7 @@ internal fun Context.stashTvPairingAddress(): Inet4Address? {
 
 internal suspend fun Context.pairSavedStashProfileWithTv(
     code: StashTvPairingCode,
-    confirm: suspend (remainingMs: Long) -> StashServerProfile?,
+    confirm: suspend (remainingMs: Long) -> StashTvPairingTransfer?,
 ): StashTvPairingResult? {
     val connectivity = getSystemService(ConnectivityManager::class.java)
     val localNetwork = connectivity.localPairingNetworks().firstOrNull { network ->

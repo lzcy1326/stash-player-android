@@ -19,6 +19,7 @@
     <string name="tv_pairing_hint_stash_failed">Phone-to-TV transfer succeeded. Check that this Stash address is reachable from the TV and that credentials are valid.</string>
     <string name="tv_loading">Loading…</string>
     <string name="tv_server">Server settings</string>
+    <string name="tv_exit_temporary_session">End temporary session</string>
     <string name="tv_setup_hint">Enter the Stash address reachable from this TV.</string>
     <string name="tv_address">Server address</string>
     <string name="tv_api_key">API key (if required)</string>

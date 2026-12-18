@@ -110,6 +110,8 @@ private fun StashTvApp(demoProfile: StashServerProfile?, backgroundEpoch: Int) {
     var initialized by remember { mutableStateOf(false) }
     var profile by remember { mutableStateOf<StashServerProfile?>(null) }
     var activeProfile by remember { mutableStateOf<StashServerProfile?>(null) }
+    var temporarySession by remember { mutableStateOf(false) }
+    val appScope = rememberCoroutineScope()
     val privacy = remember(context) { TvPinStore(context.applicationContext) }
     var enabled by remember { mutableStateOf(privacy.enabled) }
     var unlockedEpoch by remember { mutableStateOf(-1) }
@@ -231,11 +233,22 @@ private fun StashTvApp(demoProfile: StashServerProfile?, backgroundEpoch: Int) {
             }
             page == TvPrivacyPage.Settings -> TvSettingsChoices(
                 R.string.tv_settings,
-                listOf(
-                    R.string.tv_server to { show(TvPrivacyPage.Server) },
-                    R.string.tv_privacy to { show(TvPrivacyPage.Privacy) },
-                    R.string.tv_check_update to { show(TvPrivacyPage.Update) },
-                ),
+                buildList {
+                    add(R.string.tv_server to { show(TvPrivacyPage.Server) })
+                    add(R.string.tv_privacy to { show(TvPrivacyPage.Privacy) })
+                    add(R.string.tv_check_update to { show(TvPrivacyPage.Update) })
+                    if (temporarySession) {
+                        add(R.string.tv_exit_temporary_session to {
+                            appScope.launch {
+                                val saved = demoProfile ?: repository.savedServerProfile.first()
+                                profile = saved
+                                activeProfile = saved
+                                temporarySession = false
+                                show(TvPrivacyPage.Home)
+                            }
+                        })
+                    }
+                },
             )
             page == TvPrivacyPage.Update -> {
                 val currentVersionName = remember(context) {
@@ -255,12 +268,13 @@ private fun StashTvApp(demoProfile: StashServerProfile?, backgroundEpoch: Int) {
             )
             !initialized -> Text(stringResource(R.string.tv_loading))
             server == null || page == TvPrivacyPage.Server -> TvServerSetup(
-                profile = server,
+                profile = if (temporarySession) null else server,
                 onBack = if (server == null) null else ({ show(TvPrivacyPage.Settings) }),
                 saveProfile = { if (demoProfile == null) repository.saveServerProfile(it) },
                 onConnected = {
                     profile = it.saved
                     activeProfile = it.active
+                    temporarySession = !it.persisted
                     show(TvPrivacyPage.Home)
                 },
             )
@@ -406,7 +420,11 @@ internal fun TvScreen(content: @Composable BoxScope.() -> Unit) {
     }
 }
 
-internal data class TvConnectedServer(val saved: StashServerProfile, val active: StashServerProfile)
+internal data class TvConnectedServer(
+    val saved: StashServerProfile,
+    val active: StashServerProfile,
+    val persisted: Boolean = true,
+)
 
 private val tvSetupHttpClient by lazy {
     StashHttpClient.shared.newBuilder().callTimeout(8, TimeUnit.SECONDS).build()

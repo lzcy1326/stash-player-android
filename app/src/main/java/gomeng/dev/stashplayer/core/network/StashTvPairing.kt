@@ -85,7 +85,19 @@ internal class StashTvPairingCode(
     }
 }
 
-internal enum class StashTvPairingResult { Saved, Rejected }
+internal enum class StashTvPairingResult {
+    Saved,
+    Rejected,
+    SessionOnly,
+}
+
+internal val StashTvPairingResult.isAccepted: Boolean
+    get() = this == StashTvPairingResult.Saved || this == StashTvPairingResult.SessionOnly
+
+internal data class StashTvPairingTransfer(
+    val profile: StashServerProfile,
+    val persist: Boolean = true,
+)
 
 /** A single authenticated phone can claim the code while it awaits confirmation. */
 internal class StashTvPairingReceiver(address: Inet4Address) : AutoCloseable {
@@ -95,7 +107,7 @@ internal class StashTvPairingReceiver(address: Inet4Address) : AutoCloseable {
 
     suspend fun receive(
         onClaimChanged: suspend (Boolean) -> Unit = {},
-        save: suspend (StashServerProfile) -> StashTvPairingResult,
+        save: suspend (StashTvPairingTransfer) -> StashTvPairingResult,
     ): Boolean = withContext(Dispatchers.IO) {
         while (System.nanoTime() < deadline) {
             ensureActive()
@@ -121,18 +133,23 @@ internal class StashTvPairingReceiver(address: Inet4Address) : AutoCloseable {
                     onClaimChanged(true)
                     socket.writeFrame(code.seal(ByteBuffer.allocate(4).putInt(remainingMs).array(), "claimed", challenge))
                     socket.soTimeout = remainingMs
-                    val bytes = code.open(socket.readConfirmationFrame(), "profile", challenge)
+                    val rawFrame = socket.readConfirmationFrame()
+                    val (bytes, persist) = try {
+                        code.open(rawFrame, "profile", challenge) to true
+                    } catch (_: GeneralSecurityException) {
+                        code.open(rawFrame, "profile-ephemeral", challenge) to false
+                    }
                     val profile = requireNotNull(profileJson.fromJson(bytes.toString(Charsets.UTF_8)))
                     ensureActive()
                     if (System.nanoTime() >= deadline) return@withContext false
 
-                    val result = save(profile)
-                    if (result == StashTvPairingResult.Saved) close()
-                    // Once saved, the code is consumed even if the phone cannot receive the result.
+                    val result = save(StashTvPairingTransfer(profile = profile, persist = persist))
+                    if (result.isAccepted) close()
+                    // Once accepted, the code is consumed even if the phone cannot receive the result.
                     runCatching {
                         socket.writeFrame(code.seal(byteArrayOf(result.ordinal.toByte()), "result", challenge))
                     }
-                    if (result == StashTvPairingResult.Saved) return@withContext true
+                    if (result.isAccepted) return@withContext true
                 } catch (_: IOException) {
                     return@use
                 } catch (_: GeneralSecurityException) {
@@ -155,7 +172,7 @@ internal class StashTvPairingReceiver(address: Inet4Address) : AutoCloseable {
 internal suspend fun pairStashProfileWithTv(
     code: StashTvPairingCode,
     createSocket: () -> Socket = ::Socket,
-    confirm: suspend (remainingMs: Long) -> StashServerProfile?,
+    confirm: suspend (remainingMs: Long) -> StashTvPairingTransfer?,
 ): StashTvPairingResult? = withContext(Dispatchers.IO) {
     createSocket().use { socket ->
         socket.connect(InetSocketAddress(code.address, code.port), PEER_TIMEOUT_MS)
@@ -167,11 +184,12 @@ internal suspend fun pairStashProfileWithTv(
         require(acknowledgment.size == 4)
         val remainingMs = ByteBuffer.wrap(acknowledgment).int
         require(remainingMs in 1..TV_PAIRING_SECONDS * 1_000)
-        val profile = confirm(remainingMs.toLong()) ?: return@withContext null
+        val transfer = confirm(remainingMs.toLong()) ?: return@withContext null
 
-        val payload = profileJson.toJson(profile).toByteArray()
+        val payload = profileJson.toJson(transfer.profile).toByteArray()
         require(payload.size + IV_SIZE + 16 <= MAX_FRAME)
-        socket.writeFrame(code.seal(payload, "profile", challenge))
+        val purpose = if (transfer.persist) "profile" else "profile-ephemeral"
+        socket.writeFrame(code.seal(payload, purpose, challenge))
         socket.soTimeout = 45_000
         val response = code.open(socket.readFrame(), "result", challenge)
         require(response.size == 1)

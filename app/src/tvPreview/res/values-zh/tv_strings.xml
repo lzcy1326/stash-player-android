@@ -19,6 +19,7 @@
     <string name="tv_pairing_hint_stash_failed">手机到电视已传通，无需排查扫码；请检查该 Stash 地址是否允许电视局域网访问，或认证信息是否有效。</string>
     <string name="tv_loading">正在加载…</string>
     <string name="tv_server">服务器设置</string>
+    <string name="tv_exit_temporary_session">退出临时连接</string>
     <string name="tv_setup_hint">输入这台电视可以访问的 Stash 地址。</string>
     <string name="tv_address">服务器地址</string>
     <string name="tv_api_key">API Key（按需填写）</string>
