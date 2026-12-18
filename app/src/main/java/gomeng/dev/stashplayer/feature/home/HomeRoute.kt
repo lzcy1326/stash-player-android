@@ -72,14 +72,17 @@ import gomeng.dev.stashplayer.core.network.StashSettingsRepository
 import gomeng.dev.stashplayer.core.ui.components.SceneCard
 import gomeng.dev.stashplayer.core.ui.components.rememberStashThumbnailModel
 import gomeng.dev.stashplayer.core.ui.designsystem.StashActionPill
+import gomeng.dev.stashplayer.core.ui.designsystem.StashColors
 import gomeng.dev.stashplayer.core.ui.designsystem.StashEmptyState
 import gomeng.dev.stashplayer.core.ui.designsystem.StashEmptyStateModel
 import gomeng.dev.stashplayer.core.ui.designsystem.StashHeroMediaCard
-import gomeng.dev.stashplayer.core.ui.designsystem.StashScreenHeader
 import gomeng.dev.stashplayer.core.ui.designsystem.StashSectionHeader
 import gomeng.dev.stashplayer.core.ui.designsystem.StashSectionHeaderModel
 import gomeng.dev.stashplayer.core.ui.designsystem.StashServerStatusCard as StashDesignServerStatusCard
+import gomeng.dev.stashplayer.core.ui.designsystem.StashSpacing
 import gomeng.dev.stashplayer.core.ui.designsystem.StashStatCard
+import gomeng.dev.stashplayer.core.ui.designsystem.StashStatusDot
+import gomeng.dev.stashplayer.core.ui.designsystem.StashTopLevelHeader
 import gomeng.dev.stashplayer.core.ui.designsystem.stashServerStatusCardModel
 import gomeng.dev.stashplayer.feature.queue.buildQueuePlaybackRequest
 import gomeng.dev.stashplayer.feature.settings.TvPairingAction
@@ -300,7 +303,11 @@ private fun HomeHubContent(
     onPlayQueue: () -> Unit,
     onShuffleQueue: () -> Unit,
 ) {
-    val horizontalPadding = if (isFoldLikeLayout) 24.dp else 14.dp
+    val horizontalPadding = if (isFoldLikeLayout) {
+        StashSpacing.ScreenHorizontalExpanded
+    } else {
+        StashSpacing.ScreenHorizontalTopLevel
+    }
     val hasProfile = !hubState.requiresSetup
     val serverScenes = sections.flatMap { it.scenes }
     val heroSelection = selectHomeHeroScene(
@@ -319,13 +326,23 @@ private fun HomeHubContent(
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.spacedBy(16.dp),
-            contentPadding = PaddingValues(bottom = 92.dp, top = 14.dp),
+            contentPadding = PaddingValues(top = StashSpacing.ScreenTopInset, bottom = StashSpacing.BottomContentPadding),
         ) {
             item {
                 Column(Modifier.padding(horizontal = horizontalPadding)) {
-                    StashScreenHeader(
+                    StashTopLevelHeader(
                         title = stashString(R.string.auto_kr_0001),
-                        subtitle = hubState.server.statusLabel,
+                        statusIndicator = {
+                            val dotColor = when {
+                                !hasProfile -> MaterialTheme.colorScheme.outline
+                                error != null -> StashColors.Error
+                                else -> StashColors.Success
+                            }
+                            StashStatusDot(
+                                color = dotColor,
+                                contentDescription = hubState.server.statusLabel,
+                            )
+                        },
                         trailing = if (hasProfile) {
                             {
                                 Row(verticalAlignment = Alignment.CenterVertically) {

@@ -14,6 +14,20 @@ data class PerformerFilter(
     val careerStart: Int? = null, val careerEnd: Int? = null,
     val missing: String? = null,
 ) {
+    val activeCount: Int
+        get() = listOf(
+            favoriteOnly,
+            gender != null,
+            tags.isNotEmpty(),
+            ageMin != null || ageMax != null,
+            ratingMin != null || ratingMax != null,
+            !country.isNullOrBlank(),
+            sceneMin != null || sceneMax != null,
+            heightMin != null || heightMax != null,
+            careerStart != null || careerEnd != null,
+            !missing.isNullOrBlank(),
+        ).count { it }
+
     fun toGraphQl(): Map<String, Any?>? = buildMap {
         if (favoriteOnly) put("filter_favorites", true)
         gender?.let { put("gender", mapOf("value_list" to listOf(it), "modifier" to "INCLUDES")) }

@@ -25,10 +25,17 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import gomeng.dev.stashplayer.R
+import gomeng.dev.stashplayer.core.ui.i18n.stashString
+
+internal fun stashBrowseFilterLabel(activeCount: Int): String {
+    val base = stashString(R.string.auto_kr_0092)
+    return if (activeCount > 0) "$base ($activeCount)" else base
+}
 
 @Composable
 internal fun StashEntityBrowseControls(
@@ -42,6 +49,7 @@ internal fun StashEntityBrowseControls(
     filterLabel: String,
     onOpenFilter: () -> Unit,
     sortMenu: @Composable () -> Unit,
+    filterActive: Boolean = false,
 ) {
     OutlinedTextField(
         value = query,
@@ -69,9 +77,23 @@ internal fun StashEntityBrowseControls(
                 }
             }
         }
-        Surface(modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.58f)) {
+        Surface(
+            modifier = Modifier.weight(1f),
+            shape = RoundedCornerShape(14.dp),
+            color = if (filterActive) {
+                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+            } else {
+                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.58f)
+            },
+        ) {
             TextButton(onClick = onOpenFilter, modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 8.dp)) {
-                Text(filterLabel, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge)
+                Text(
+                    filterLabel,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (filterActive) MaterialTheme.colorScheme.onPrimaryContainer else Color.Unspecified,
+                )
             }
         }
     }

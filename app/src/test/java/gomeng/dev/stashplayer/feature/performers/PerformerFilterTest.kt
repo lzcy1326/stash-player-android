@@ -21,4 +21,24 @@ class PerformerFilterTest {
         assertEquals("image", result["is_missing"])
         assertNull(PerformerFilter().toGraphQl())
     }
+
+    @Test fun `activeCount reflects non-empty filter criteria`() {
+        assertEquals(0, PerformerFilter().activeCount)
+        assertEquals(1, PerformerFilter(favoriteOnly = true).activeCount)
+        assertEquals(
+            10,
+            PerformerFilter(
+                favoriteOnly = true,
+                gender = "FEMALE",
+                tags = listOf(StashSelectedTag("3", "Tag")),
+                ageMin = 20,
+                ratingMin = 80,
+                country = "jp",
+                sceneMax = 10,
+                heightMin = 150,
+                careerStart = 2000,
+                missing = "image",
+            ).activeCount,
+        )
+    }
 }

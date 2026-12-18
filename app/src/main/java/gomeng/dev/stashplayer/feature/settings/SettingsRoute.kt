@@ -74,6 +74,8 @@ import gomeng.dev.stashplayer.core.player.SubtitlePosition
 import gomeng.dev.stashplayer.core.player.SubtitleTextAlignment
 import gomeng.dev.stashplayer.core.player.coerceSubtitleFontScale
 import gomeng.dev.stashplayer.core.security.DeviceAuthenticationAvailability
+import gomeng.dev.stashplayer.core.ui.designsystem.StashSpacing
+import gomeng.dev.stashplayer.core.ui.designsystem.StashTopLevelHeader
 import gomeng.dev.stashplayer.core.ui.i18n.StashAppLanguage
 import gomeng.dev.stashplayer.core.ui.theme.StashAccentColor
 import gomeng.dev.stashplayer.core.ui.theme.StashThemeMode
@@ -682,7 +684,7 @@ fun SettingsRoute(
     onOpenSection: (String) -> Unit,
 ) {
     SettingsScreenScaffold(isFoldLikeLayout = isFoldLikeLayout) {
-        Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineMedium)
+        StashTopLevelHeader(title = stringResource(R.string.settings_title))
         SettingsListCopy.sections.forEach { section ->
             SettingsSectionCard(
                 section = section,
@@ -729,12 +731,22 @@ private fun SettingsScreenScaffold(
     isFoldLikeLayout: Boolean,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val horizontalPadding = if (isFoldLikeLayout) {
+        StashSpacing.ScreenHorizontalExpanded
+    } else {
+        StashSpacing.ScreenHorizontalTopLevel
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(if (isFoldLikeLayout) 24.dp else 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(
+                start = horizontalPadding,
+                end = horizontalPadding,
+                top = StashSpacing.ScreenTopInset,
+                bottom = StashSpacing.BottomContentPadding,
+            ),
+        verticalArrangement = Arrangement.spacedBy(StashSpacing.CardGap),
         content = content,
     )
 }

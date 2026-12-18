@@ -518,7 +518,7 @@ fun StashDiscoverySearchInput(
             shape = RoundedCornerShape(14.dp),
             label = { Text(stashString(R.string.auto_kr_0003)) },
             placeholder = { Text(stashString(R.string.auto_kr_0402)) },
-            leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+            leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, modifier = Modifier.size(20.dp)) },
             trailingIcon = {
                 if (value.isNotEmpty() && onClear != null) {
                     IconButton(onClick = onClear) {

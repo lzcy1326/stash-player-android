@@ -7,9 +7,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -20,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.PersonOutline
 import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -50,6 +53,9 @@ import coil.compose.AsyncImage
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import gomeng.dev.stashplayer.core.ui.components.StashEntityBrowseControls
+import gomeng.dev.stashplayer.core.ui.components.stashBrowseFilterLabel
+import gomeng.dev.stashplayer.core.ui.designsystem.StashSpacing
+import gomeng.dev.stashplayer.core.ui.designsystem.StashTopLevelHeader
 import gomeng.dev.stashplayer.R
 import gomeng.dev.stashplayer.core.network.StashGraphQlClient
 import gomeng.dev.stashplayer.core.network.StashPerformerCard
@@ -102,6 +108,7 @@ fun PerformersRoute(
     loadPage: suspend (StashServerProfile, Int, String, String, String, Map<String, Any?>?) -> StashPerformerPage = { server, page, query, sort, direction, filter ->
         StashGraphQlClient(server).findPerformerCardsPage(page = page, query = query, sort = sort, direction = direction, performerFilter = filter)
     },
+    isFoldLikeLayout: Boolean = false,
 ) {
     val state: PerformerListViewModel = viewModel()
     LaunchedEffect(startWithRecentlyAdded) {
@@ -202,19 +209,38 @@ fun PerformersRoute(
         }
     }
 
-    Column(modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.performers_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-            TextButton(onClick = { page = 1; resetScroll = true; if (state.sort == "random") state.randomSeed = nextStashRandomSortSeed(); refresh++ }, enabled = !loading) { Text(stringResource(R.string.performers_refresh)) }
-        }
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+    val horizontalPadding = if (isFoldLikeLayout) {
+        StashSpacing.ScreenHorizontalExpanded
+    } else {
+        StashSpacing.ScreenHorizontalTopLevel
+    }
+
+    Column(modifier.fillMaxSize().padding(top = StashSpacing.ScreenTopInset)) {
+        StashTopLevelHeader(
+            title = stringResource(R.string.performers_title),
+            count = count.takeIf { it > 0 || items.isNotEmpty() },
+            modifier = Modifier.padding(horizontal = horizontalPadding),
+            trailing = {
+                IconButton(
+                    onClick = { page = 1; resetScroll = true; if (state.sort == "random") state.randomSeed = nextStashRandomSortSeed(); refresh++ },
+                    enabled = !loading,
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Refresh,
+                        contentDescription = stringResource(R.string.performers_refresh),
+                    )
+                }
+            },
+        )
+        Spacer(Modifier.height(StashSpacing.TopBarToContentGap))
+        Column(Modifier.fillMaxWidth().padding(horizontal = horizontalPadding)) {
             StashEntityBrowseControls(
                 query = input, onQueryChange = { input = it }, searchLabel = stringResource(R.string.performers_search),
                 sortLabel = stringResource(sortOptions.first { it.first == state.sort }.second), onOpenSort = { showSort = true },
                 ascending = state.direction == "ASC", onToggleDirection = {
                     state.direction = if (state.direction == "ASC") "DESC" else "ASC"; page = 1; items = emptyList(); resetScroll = true
                 },
-                filterLabel = stringResource(R.string.performer_filter_title), onOpenFilter = { showFilter = true },
+                filterLabel = stashBrowseFilterLabel(state.filter.activeCount), onOpenFilter = { showFilter = true },
                 sortMenu = {
                 DropdownMenu(expanded = showSort, onDismissRequest = { showSort = false }) {
                     sortOptions.forEach { option -> DropdownMenuItem(text = { Text(stringResource(option.second)) }, onClick = {
@@ -224,24 +250,25 @@ fun PerformersRoute(
                     }) }
                 }
                 },
+                filterActive = state.filter.activeCount > 0,
             )
         }
         PerformerActiveFilters(state.filter)
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (error) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = horizontalPadding), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.performers_load_error), modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.error)
                 TextButton(onClick = { retry++ }) { Text(stringResource(R.string.performers_retry)) }
             }
         }
         if (statuses.values.any { it.error }) {
-            Text(stringResource(R.string.performer_update_error), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 16.dp))
+            Text(stringResource(R.string.performer_update_error), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = horizontalPadding))
         }
         LazyVerticalGrid(
             columns = GridCells.Adaptive(minSize = 150.dp), state = gridState,
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(start = horizontalPadding, end = horizontalPadding, top = StashSpacing.CardGap, bottom = StashSpacing.BottomContentPadding),
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(16.dp),
-            modifier = Modifier.fillMaxSize().testTag("performers-grid"),
+            modifier = Modifier.weight(1f).fillMaxWidth().testTag("performers-grid"),
         ) {
             items(items, key = { it.id }) { performer ->
                 PerformerListCard(performer, profile, onOpenPerformer, statuses[performer.id], mutations)

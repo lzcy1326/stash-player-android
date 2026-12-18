@@ -44,11 +44,11 @@ class StudiosRouteDeviceTest {
         compose.onNodeWithText("Name").performClick()
         compose.onNodeWithText("Latest scene").performClick()
         compose.waitUntil(10_000) { request.get()?.first == "latest_scene" }
-        compose.onNodeWithText("Studio filters (0)").performClick()
+        compose.onNodeWithText("Filters").performClick()
         compose.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox))[0].performClick()
         compose.onNodeWithText("Apply").performClick()
         compose.waitUntil(10_000) { request.get()?.second?.get("favorite") == true }
-        compose.onNodeWithText("Studio filters (1)").performClick()
+        compose.onNodeWithText("Filters (1)").performClick()
         compose.onNodeWithText("Clear").performClick()
         compose.waitUntil(10_000) { request.get()?.second == null }
     }

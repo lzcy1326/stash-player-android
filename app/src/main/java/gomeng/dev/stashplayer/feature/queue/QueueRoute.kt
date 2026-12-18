@@ -1,6 +1,8 @@
 package gomeng.dev.stashplayer.feature.queue
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,7 +17,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -49,10 +50,11 @@ import gomeng.dev.stashplayer.core.ui.designsystem.StashEmptyState
 import gomeng.dev.stashplayer.core.ui.designsystem.StashEmptyStateModel
 import gomeng.dev.stashplayer.core.ui.designsystem.StashGhostButton
 import gomeng.dev.stashplayer.core.ui.designsystem.StashListMediaRow
-import gomeng.dev.stashplayer.core.ui.designsystem.StashScreenHeader
 import gomeng.dev.stashplayer.core.ui.designsystem.StashSectionHeader
 import gomeng.dev.stashplayer.core.ui.designsystem.StashSectionHeaderModel
 import gomeng.dev.stashplayer.core.ui.designsystem.StashSectionHeaderV2
+import gomeng.dev.stashplayer.core.ui.designsystem.StashSpacing
+import gomeng.dev.stashplayer.core.ui.designsystem.StashTopLevelHeader
 import gomeng.dev.stashplayer.core.ui.components.rememberStashThumbnailModel
 import java.io.IOException
 import java.text.DateFormat
@@ -218,20 +220,28 @@ fun QueueRoute(
         }
     }
 
-    Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-    ) { contentPadding ->
+    val horizontalPadding = if (isFoldLikeLayout) {
+        StashSpacing.ScreenHorizontalExpanded
+    } else {
+        StashSpacing.ScreenHorizontalTopLevel
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             state = queueListState,
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(contentPadding)
-                .padding(if (isFoldLikeLayout) 24.dp else 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = horizontalPadding,
+                end = horizontalPadding,
+                top = StashSpacing.ScreenTopInset,
+                bottom = StashSpacing.BottomContentPadding,
+            ),
+            verticalArrangement = Arrangement.spacedBy(StashSpacing.CardGap),
         ) {
         item {
-            StashScreenHeader(
+            StashTopLevelHeader(
                 title = stashString(R.string.auto_kr_0004),
+                count = queueScenes.size.takeIf { it > 0 },
             )
         }
 
@@ -449,10 +459,12 @@ fun QueueRoute(
                 )
             }
         }
-}
-
-}
-
+        }
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier.align(Alignment.BottomCenter),
+        )
+    }
 }
 
 @Composable

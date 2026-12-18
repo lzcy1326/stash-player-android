@@ -11,7 +11,11 @@ import androidx.compose.ui.unit.dp
  */
 object StashSpacing {
     val ScreenHorizontalCompact = 14.dp
+    val ScreenHorizontalTopLevel = 16.dp
     val ScreenHorizontalExpanded = 24.dp
+    val ScreenTopInset = 12.dp
+    val TopBarHeight = 48.dp
+    val TopBarToContentGap = 8.dp
     val SectionGap = 18.dp
     val CardGap = 12.dp
     val CardPadding = 14.dp

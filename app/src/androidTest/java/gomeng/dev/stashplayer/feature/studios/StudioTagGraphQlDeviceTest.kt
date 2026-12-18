@@ -63,7 +63,7 @@ class StudioTagGraphQlDeviceTest {
             val profile = StashServerProfile(baseUrl = "http://127.0.0.1:${server.localPort}", authMode = StashServerAuthMode.None)
             compose.setContent { MaterialTheme { StudiosRoute(profile) } }
             compose.waitUntil(15_000) { compose.onAllNodes(hasText("Other studio")).fetchSemanticsNodes().isNotEmpty() }
-            compose.onNodeWithText("Studio filters (0)").performClick()
+            compose.onNodeWithText("Filters").performClick()
             compose.onNodeWithText("Tags (0)").performClick()
             compose.waitUntil(15_000) { compose.onAllNodes(hasText("Fixture tag")).fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithText("Fixture tag").performClick()
@@ -79,7 +79,7 @@ class StudioTagGraphQlDeviceTest {
             assertEquals("tag-1", tags.getJSONArray("value").getString(0))
             assertEquals("INCLUDES_ALL", tags.getString("modifier"))
             assertEquals(0, tags.getInt("depth"))
-            compose.onNodeWithText("Studio filters (1)").performClick()
+            compose.onNodeWithText("Filters (1)").performClick()
             compose.onNodeWithText("Clear").performClick()
             compose.waitUntil(15_000) { compose.onAllNodes(hasText("Other studio")).fetchSemanticsNodes().isNotEmpty() }
         } finally {

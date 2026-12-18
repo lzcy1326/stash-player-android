@@ -26,11 +26,11 @@ class PerformerActiveFiltersDeviceTest {
                     loadPage = { _, _, _, _, _, _ -> StashPerformerPage(emptyList(), 0) })
             }
         }
-        compose.onNodeWithText("Performer filters").performClick()
+        compose.onNodeWithText("Filters").performClick()
         compose.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox))[0].performClick()
         compose.onNodeWithText("Apply").performClick()
         compose.waitUntil(10_000) { compose.onAllNodes(hasText("Favorites only")).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Performer filters").performClick()
+        compose.onNodeWithText("Filters (1)").performClick()
         compose.onNodeWithText("Clear").performClick()
         compose.onNodeWithText("Favorites only").assertDoesNotExist()
     }

@@ -176,6 +176,7 @@ import gomeng.dev.stashplayer.core.ui.designsystem.StashMetadataBadgeModel
 import gomeng.dev.stashplayer.core.ui.designsystem.StashScreenHeader
 import gomeng.dev.stashplayer.core.ui.designsystem.StashSecondaryButton
 import gomeng.dev.stashplayer.core.ui.designsystem.StashSpacing
+import gomeng.dev.stashplayer.core.ui.designsystem.StashTopLevelHeader
 import gomeng.dev.stashplayer.core.ui.designsystem.stashThumbnailClip
 import gomeng.dev.stashplayer.core.ui.discovery.StashDiscoverySearchInput
 import gomeng.dev.stashplayer.core.ui.discovery.StashGalleryToolbar
@@ -2172,7 +2173,11 @@ private fun GalleryContent(
     onOpenLinkedGallery: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val horizontalPadding = if (isFoldLikeLayout) 48.dp else 24.dp
+    val horizontalPadding = if (isFoldLikeLayout) {
+        StashSpacing.ScreenHorizontalExpanded
+    } else {
+        StashSpacing.ScreenHorizontalTopLevel
+    }
     val gridGap = StashSpacing.CardGap
     val bottomContentPadding = 96.dp
     val layoutPolicy = stashGalleryGridLayoutPolicy(pageState.displayMode, isFoldLikeLayout)
@@ -2191,12 +2196,11 @@ private fun GalleryContent(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(top = StashSpacing.SectionGap),
+            .padding(top = StashSpacing.ScreenTopInset),
         verticalArrangement = Arrangement.spacedBy(StashSpacing.CardGap),
     ) {
-        StashScreenHeader(
+        StashTopLevelHeader(
             title = if (headerPolicy.showTitle) stringResource(R.string.gallery_screen_title) else "",
-            subtitle = if (headerPolicy.showSubtitle) "" else null,
             modifier = Modifier.padding(horizontal = horizontalPadding),
         )
 
@@ -2520,7 +2524,11 @@ private fun GalleryDetailContent(
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val horizontalPadding = if (isFoldLikeLayout) 48.dp else 24.dp
+    val horizontalPadding = if (isFoldLikeLayout) {
+        StashSpacing.ScreenHorizontalExpanded
+    } else {
+        StashSpacing.ScreenHorizontalTopLevel
+    }
     val gridGap = StashSpacing.CardGap
     val bottomContentPadding = 96.dp
     val columns = stashGalleryImageGridColumnCount(isFoldLikeLayout)

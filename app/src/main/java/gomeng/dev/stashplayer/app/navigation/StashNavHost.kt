@@ -716,7 +716,7 @@ fun StashNavHost(
                         composable(route) {
                             PerformersRoute(profile = runtimeProfile, startWithRecentlyAdded = route.endsWith("/recent"), mutations = performerMutations, onOpenPerformer = { id, scenes ->
                                 navController.navigate("performer/${Uri.encode(id)}/${if (scenes) "scenes" else "profile"}")
-                            })
+                            }, isFoldLikeLayout = isFoldLikeLayout)
                         }
                     }
                     composable("performer/{performerId}/{section}") { entry ->
@@ -735,7 +735,7 @@ fun StashNavHost(
                         composable(route) {
                             StudiosRoute(profile = runtimeProfile, startWithRecentlyAdded = route.endsWith("/recent"), mutations = studioMutations, onOpenStudio = { id, scenes ->
                                 navController.navigate("studio/${Uri.encode(id)}/${if (scenes) "scenes" else "profile"}")
-                            })
+                            }, isFoldLikeLayout = isFoldLikeLayout)
                         }
                     }
                     composable("studio/{studioId}/{section}") { entry ->

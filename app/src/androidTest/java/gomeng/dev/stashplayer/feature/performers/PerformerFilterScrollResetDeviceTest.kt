@@ -36,7 +36,7 @@ class PerformerFilterScrollResetDeviceTest {
         compose.waitUntil(15_000) { compose.onAllNodes(hasText("Actor 1")).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("performers-grid").performScrollToIndex(34)
         compose.onNodeWithText("Actor 35").assertIsDisplayed()
-        compose.onNodeWithText("Performer filters").performClick()
+        compose.onNodeWithText("Filters").performClick()
         compose.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox))[0].performClick()
         compose.onNodeWithText("Apply").performClick()
         compose.waitUntil(15_000) { compose.onAllNodes(hasText("Filtered 1")).fetchSemanticsNodes().isNotEmpty() }

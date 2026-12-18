@@ -59,6 +59,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -108,7 +109,6 @@ import gomeng.dev.stashplayer.core.model.shouldShowSceneCardQuickActionsInMediaG
 import gomeng.dev.stashplayer.core.model.shouldUseLocalFavoriteExploreResults
 import gomeng.dev.stashplayer.core.model.stashMediaGridColumnCount
 import gomeng.dev.stashplayer.core.model.stashMediaGridThumbnailHeightDp
-import gomeng.dev.stashplayer.core.model.stashScenesToolbarFilterLabel
 import gomeng.dev.stashplayer.core.model.stashScenesToolbarRandomActionLabel
 import gomeng.dev.stashplayer.core.model.stashScenesToolbarSavedFiltersLabel
 import gomeng.dev.stashplayer.core.model.stashScenesToolbarSelectionCountContentDescription
@@ -127,12 +127,14 @@ import gomeng.dev.stashplayer.core.ui.components.SceneCard
 import gomeng.dev.stashplayer.core.ui.components.SceneBulkDeleteConfirmationDialog
 import gomeng.dev.stashplayer.core.ui.components.StashActiveVideoFilterChipsRow
 import gomeng.dev.stashplayer.core.ui.components.rememberStashThumbnailModel
+import gomeng.dev.stashplayer.core.ui.components.stashBrowseFilterLabel
 import gomeng.dev.stashplayer.core.ui.designsystem.StashEmptyState
 import gomeng.dev.stashplayer.core.ui.designsystem.StashEmptyStateModel
 import gomeng.dev.stashplayer.core.ui.designsystem.StashErrorState
 import gomeng.dev.stashplayer.core.ui.designsystem.StashErrorStateModel
 import gomeng.dev.stashplayer.core.ui.designsystem.StashSecondaryButton
 import gomeng.dev.stashplayer.core.ui.designsystem.StashSpacing
+import gomeng.dev.stashplayer.core.ui.designsystem.StashTopLevelHeader
 import gomeng.dev.stashplayer.core.ui.designsystem.stashDiscoveryVisualPolicy
 import gomeng.dev.stashplayer.core.ui.discovery.StashDiscoveryFilterSheets
 import gomeng.dev.stashplayer.core.ui.discovery.StashDiscoverySearchInput
@@ -737,9 +739,9 @@ private fun ExploreContent(
 ) {
     val visualPolicy = stashDiscoveryVisualPolicy()
     val horizontalPadding = if (isFoldLikeLayout) {
-        visualPolicy.expandedHorizontalPaddingDp.dp
+        StashSpacing.ScreenHorizontalExpanded
     } else {
-        visualPolicy.compactHorizontalPaddingDp.dp
+        StashSpacing.ScreenHorizontalTopLevel
     }
     val gridGap = visualPolicy.gridItemGapDp.dp
     val bottomContentPadding = visualPolicy.gridBottomPaddingDp.dp
@@ -803,133 +805,125 @@ private fun ExploreContent(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = StashSpacing.SectionGap),
-            verticalArrangement = Arrangement.spacedBy(StashSpacing.CardGap),
+                .padding(top = StashSpacing.ScreenTopInset),
         ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = horizontalPadding),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(stashString(R.string.navigation_explore_label), style = MaterialTheme.typography.headlineSmall)
-                if (pageState.hasExploreIntent && (results.isNotEmpty() || totalCount != null)) {
-                    Text(
-                        text = stashString(R.string.auto_kr_0414, totalCount ?: results.size),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.weight(1f))
-            IconButton(
-                onClick = onToggleRandomShuffle,
-                enabled = isConfigured,
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Shuffle,
-                    contentDescription = stashScenesToolbarRandomActionLabel(pageState.videoFilter.randomShuffle),
-                    tint = if (pageState.videoFilter.randomShuffle) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                )
-            }
-            Box {
-                IconButton(
-                    onClick = { overflowMenuExpanded = true },
-                    enabled = isConfigured,
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.MoreVert,
-                        contentDescription = stashString(R.string.auto_kr_0404),
-                    )
-                }
-                DropdownMenu(
-                    expanded = overflowMenuExpanded,
-                    onDismissRequest = { overflowMenuExpanded = false },
-                ) {
-                    DropdownMenuItem(
-                        text = { Text(stashString(R.string.performers_refresh)) },
-                        onClick = {
-                            overflowMenuExpanded = false
-                            onRefresh()
-                        },
+        StashTopLevelHeader(
+            title = stashString(R.string.navigation_explore_label),
+            count = if (pageState.hasExploreIntent && (results.isNotEmpty() || totalCount != null)) {
+                totalCount ?: results.size
+            } else {
+                null
+            },
+            modifier = Modifier.padding(horizontal = horizontalPadding),
+            trailing = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(
+                        onClick = onToggleRandomShuffle,
                         enabled = isConfigured,
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stashScenesToolbarSavedFiltersLabel(savedFilterCount)) },
-                        onClick = {
-                            overflowMenuExpanded = false
-                            onOpenSavedFilters()
-                        },
-                        enabled = isConfigured,
-                    )
-                    DropdownMenuItem(
-                        text = { Text(viewMode.stashScenesToolbarViewModeLabel()) },
-                        onClick = {
-                            overflowMenuExpanded = false
-                            viewMode = if (viewMode == StashScenesViewMode.Grid) {
-                                StashScenesViewMode.List
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Shuffle,
+                            contentDescription = stashScenesToolbarRandomActionLabel(pageState.videoFilter.randomShuffle),
+                            tint = if (pageState.videoFilter.randomShuffle) {
+                                MaterialTheme.colorScheme.primary
                             } else {
-                                StashScenesViewMode.Grid
-                            }
-                        },
-                        enabled = isConfigured,
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stashString(R.string.auto_kr_0414, pageState.pageSize)) },
-                        onClick = {
-                            overflowMenuExpanded = false
-                            pageSizeMenuExpanded = true
-                        },
-                        enabled = isConfigured,
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stashString(R.string.auto_kr_0079)) },
-                        onClick = {
-                            overflowMenuExpanded = false
-                            selectionState = selectionState.selectVisibleScenes(results.map { it.id })
-                        },
-                        enabled = results.isNotEmpty(),
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stashString(R.string.auto_kr_0088)) },
-                        onClick = {
-                            overflowMenuExpanded = false
-                            results.firstOrNull()?.let { first ->
-                                onOpenScene(first.id, results, pageState.videoFilter.randomShuffle)
-                            }
-                        },
-                        enabled = results.isNotEmpty(),
-                    )
-                }
-                DropdownMenu(
-                    expanded = pageSizeMenuExpanded,
-                    onDismissRequest = { pageSizeMenuExpanded = false },
-                ) {
-                    pageSizeOptions.forEach { option ->
-                        DropdownMenuItem(
-                            text = { Text(stashString(R.string.auto_kr_0398, option)) },
-                            trailingIcon = if (option == pageState.pageSize) {
-                                { Icon(Icons.Outlined.Check, contentDescription = null) }
-                            } else {
-                                null
-                            },
-                            onClick = {
-                                pageSizeMenuExpanded = false
-                                onSelectPageSize(option)
+                                MaterialTheme.colorScheme.onSurfaceVariant
                             },
                         )
                     }
+                    Box {
+                        IconButton(
+                            onClick = { overflowMenuExpanded = true },
+                            enabled = isConfigured,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.MoreVert,
+                                contentDescription = stashString(R.string.auto_kr_0404),
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = overflowMenuExpanded,
+                            onDismissRequest = { overflowMenuExpanded = false },
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(stashString(R.string.performers_refresh)) },
+                                onClick = {
+                                    overflowMenuExpanded = false
+                                    onRefresh()
+                                },
+                                enabled = isConfigured,
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stashScenesToolbarSavedFiltersLabel(savedFilterCount)) },
+                                onClick = {
+                                    overflowMenuExpanded = false
+                                    onOpenSavedFilters()
+                                },
+                                enabled = isConfigured,
+                            )
+                            DropdownMenuItem(
+                                text = { Text(viewMode.stashScenesToolbarViewModeLabel()) },
+                                onClick = {
+                                    overflowMenuExpanded = false
+                                    viewMode = if (viewMode == StashScenesViewMode.Grid) {
+                                        StashScenesViewMode.List
+                                    } else {
+                                        StashScenesViewMode.Grid
+                                    }
+                                },
+                                enabled = isConfigured,
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stashString(R.string.auto_kr_0414, pageState.pageSize)) },
+                                onClick = {
+                                    overflowMenuExpanded = false
+                                    pageSizeMenuExpanded = true
+                                },
+                                enabled = isConfigured,
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stashString(R.string.auto_kr_0079)) },
+                                onClick = {
+                                    overflowMenuExpanded = false
+                                    selectionState = selectionState.selectVisibleScenes(results.map { it.id })
+                                },
+                                enabled = results.isNotEmpty(),
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stashString(R.string.auto_kr_0088)) },
+                                onClick = {
+                                    overflowMenuExpanded = false
+                                    results.firstOrNull()?.let { first ->
+                                        onOpenScene(first.id, results, pageState.videoFilter.randomShuffle)
+                                    }
+                                },
+                                enabled = results.isNotEmpty(),
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = pageSizeMenuExpanded,
+                            onDismissRequest = { pageSizeMenuExpanded = false },
+                        ) {
+                            pageSizeOptions.forEach { option ->
+                                DropdownMenuItem(
+                                    text = { Text(stashString(R.string.auto_kr_0398, option)) },
+                                    trailingIcon = if (option == pageState.pageSize) {
+                                        { Icon(Icons.Outlined.Check, contentDescription = null) }
+                                    } else {
+                                        null
+                                    },
+                                    onClick = {
+                                        pageSizeMenuExpanded = false
+                                        onSelectPageSize(option)
+                                    },
+                                )
+                            }
+                        }
+                    }
                 }
-            }
-        }
+            },
+        )
+        Spacer(modifier = Modifier.height(StashSpacing.TopBarToContentGap))
 
         if (selectionState.selectedCount > 0) {
             ExploreSelectionBar(
@@ -1025,10 +1019,15 @@ private fun ExploreContent(
                             }
                         }
                     }
+                    val hasActiveFilters = pageState.activeFilterCount > 0
                     Surface(
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.58f),
+                        color = if (hasActiveFilters) {
+                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+                        } else {
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.58f)
+                        },
                     ) {
                         TextButton(
                             onClick = onOpenUnifiedFilter,
@@ -1037,10 +1036,15 @@ private fun ExploreContent(
                             contentPadding = PaddingValues(horizontal = 8.dp),
                         ) {
                             Text(
-                                text = stashScenesToolbarFilterLabel(pageState.activeFilterCount),
+                                text = stashBrowseFilterLabel(pageState.activeFilterCount),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 style = MaterialTheme.typography.labelLarge,
+                                color = if (hasActiveFilters) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    Color.Unspecified
+                                },
                             )
                         }
                     }
@@ -1049,6 +1053,7 @@ private fun ExploreContent(
         }
 
         if (pageState.videoFilter.activeFilterCount > 0) {
+            Spacer(modifier = Modifier.height(8.dp))
             StashActiveVideoFilterChipsRow(
                 videoFilter = pageState.videoFilter,
                 horizontalPadding = horizontalPadding,
@@ -1077,7 +1082,7 @@ private fun ExploreContent(
                     message = stashString(R.string.explore_requires_server_message),
                     primaryActionLabel = stashString(R.string.auto_kr_0270),
                 ),
-                modifier = Modifier.padding(horizontal = horizontalPadding),
+                modifier = Modifier.padding(horizontal = horizontalPadding, vertical = StashSpacing.CardGap),
                 onPrimaryAction = onOpenSettings,
             )
             !pageState.hasExploreIntent -> StashEmptyState(
@@ -1085,7 +1090,7 @@ private fun ExploreContent(
                     title = stashString(R.string.explore_empty_prompt_title),
                     message = stashString(R.string.explore_empty_prompt_message),
                 ),
-                modifier = Modifier.padding(horizontal = horizontalPadding),
+                modifier = Modifier.padding(horizontal = horizontalPadding, vertical = StashSpacing.CardGap),
             )
             pageState.isLoading && results.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
@@ -1096,7 +1101,7 @@ private fun ExploreContent(
                     message = pageState.error,
                     secondaryActionLabel = stashString(R.string.auto_kr_0270),
                 ),
-                modifier = Modifier.padding(horizontal = horizontalPadding),
+                modifier = Modifier.padding(horizontal = horizontalPadding, vertical = StashSpacing.CardGap),
                 onRetry = onRetry,
                 onSecondaryAction = onOpenSettings,
             )
@@ -1106,7 +1111,12 @@ private fun ExploreContent(
                         columns = GridCells.Fixed(columns),
                         state = exploreGridState,
                         modifier = Modifier.weight(1f).fillMaxWidth(),
-                        contentPadding = PaddingValues(start = horizontalPadding, end = horizontalPadding, bottom = bottomContentPadding),
+                        contentPadding = PaddingValues(
+                            start = horizontalPadding,
+                            end = horizontalPadding,
+                            top = StashSpacing.CardGap,
+                            bottom = bottomContentPadding,
+                        ),
                         verticalArrangement = Arrangement.spacedBy(StashSpacing.CardGap),
                         horizontalArrangement = Arrangement.spacedBy(gridGap),
                     ) {
@@ -1146,7 +1156,12 @@ private fun ExploreContent(
                     LazyColumn(
                         state = exploreListState,
                         modifier = Modifier.weight(1f).fillMaxWidth(),
-                        contentPadding = PaddingValues(start = horizontalPadding, end = horizontalPadding, bottom = bottomContentPadding),
+                        contentPadding = PaddingValues(
+                            start = horizontalPadding,
+                            end = horizontalPadding,
+                            top = StashSpacing.CardGap,
+                            bottom = bottomContentPadding,
+                        ),
                         verticalArrangement = Arrangement.spacedBy(StashSpacing.CardGap),
                     ) {
                         lazyItems(results, key = { it.id }) { scene ->
