@@ -1,14 +1,18 @@
 package gomeng.dev.stashplayer.feature.explore
 
-import android.content.res.Configuration
-
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.LazyColumn
@@ -19,11 +23,27 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.shape.RoundedCornerShape
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.ArrowDropUp
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Clear
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.SelectAll
+import androidx.compose.material.icons.outlined.Shuffle
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -37,11 +57,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
@@ -81,16 +101,19 @@ import gomeng.dev.stashplayer.core.model.StashExploreSortOption
 import gomeng.dev.stashplayer.core.model.StashSortDirection
 import gomeng.dev.stashplayer.core.model.defaultStashExplorePageSizeOptions
 import gomeng.dev.stashplayer.core.model.defaultStashExploreSortOptions
-import gomeng.dev.stashplayer.core.model.defaultExploreControlsExpanded
 import gomeng.dev.stashplayer.core.model.initialFromPersisted
 import gomeng.dev.stashplayer.core.model.normalizeStashDiscoveryQuery
 import gomeng.dev.stashplayer.core.model.shouldLoadExploreResultsFromServer
 import gomeng.dev.stashplayer.core.model.shouldShowSceneCardQuickActionsInMediaGrid
-import gomeng.dev.stashplayer.core.model.showExploreSupportingChrome
 import gomeng.dev.stashplayer.core.model.shouldUseLocalFavoriteExploreResults
-import gomeng.dev.stashplayer.core.model.stashDiscoveryResultCountLabel
 import gomeng.dev.stashplayer.core.model.stashMediaGridColumnCount
 import gomeng.dev.stashplayer.core.model.stashMediaGridThumbnailHeightDp
+import gomeng.dev.stashplayer.core.model.stashScenesToolbarFilterLabel
+import gomeng.dev.stashplayer.core.model.stashScenesToolbarRandomActionLabel
+import gomeng.dev.stashplayer.core.model.stashScenesToolbarSavedFiltersLabel
+import gomeng.dev.stashplayer.core.model.stashScenesToolbarSelectionCountContentDescription
+import gomeng.dev.stashplayer.core.model.stashScenesToolbarSelectionCountLabel
+import gomeng.dev.stashplayer.core.model.stashScenesToolbarViewModeLabel
 import gomeng.dev.stashplayer.core.model.toPersistedFilterState
 import gomeng.dev.stashplayer.core.model.afterBulkDelete
 import gomeng.dev.stashplayer.core.model.withoutBulkDeletedSceneIds
@@ -112,8 +135,7 @@ import gomeng.dev.stashplayer.core.ui.designsystem.StashSecondaryButton
 import gomeng.dev.stashplayer.core.ui.designsystem.StashSpacing
 import gomeng.dev.stashplayer.core.ui.designsystem.stashDiscoveryVisualPolicy
 import gomeng.dev.stashplayer.core.ui.discovery.StashDiscoveryFilterSheets
-import gomeng.dev.stashplayer.core.ui.discovery.StashScenesToolbar
-import gomeng.dev.stashplayer.core.ui.discovery.StashVideoFilterGroupRow
+import gomeng.dev.stashplayer.core.ui.discovery.StashDiscoverySearchInput
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import gomeng.dev.stashplayer.R
@@ -624,6 +646,7 @@ fun ExploreRoute(
                 loadPage(pageState.nextPage)
             }
         },
+        onRefresh = { reloadToken++ },
         onLoadMore = {
             if (!pageState.isLoading && pageState.hasMore) {
                 loadPage(pageState.nextPage)
@@ -706,6 +729,7 @@ private fun ExploreContent(
     onAddToQueue: (SceneCardModel) -> Unit,
     onDeleteSelectedScenes: suspend (List<String>, StashSceneDeleteOptions) -> SceneBulkDeleteResult,
     onRetry: () -> Unit,
+    onRefresh: () -> Unit,
     onLoadMore: () -> Unit,
     onOpenSettings: () -> Unit,
     snackbarHostState: SnackbarHostState,
@@ -723,15 +747,14 @@ private fun ExploreContent(
     val thumbnailHeight = stashMediaGridThumbnailHeightDp(isFoldLikeLayout).dp
     val results = pageState.results.applyLocalFavoriteFilter(pageState.videoFilter.localFavoriteOnly, favoriteSceneIds)
     val totalCount = pageState.totalCount
-    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-    val showSupportingChrome = showExploreSupportingChrome(isLandscape)
-    var controlsExpanded by rememberSaveable { mutableStateOf(defaultExploreControlsExpanded(isLandscape)) }
-    val showControls = controlsExpanded
     val visibleResultIds = results.map { it.id }
     var selectionState by remember { mutableStateOf(SceneSelectionState()) }
     var viewMode by remember { mutableStateOf(StashScenesViewMode.Grid) }
     var deleteConfirmation by remember { mutableStateOf(SceneBulkDeleteConfirmationState.Hidden) }
     var previousVisibleResultIds by remember { mutableStateOf(visibleResultIds) }
+    var sortMenuExpanded by remember { mutableStateOf(false) }
+    var overflowMenuExpanded by remember { mutableStateOf(false) }
+    var pageSizeMenuExpanded by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(
@@ -783,130 +806,268 @@ private fun ExploreContent(
                 .padding(top = StashSpacing.SectionGap),
             verticalArrangement = Arrangement.spacedBy(StashSpacing.CardGap),
         ) {
-        if (showSupportingChrome) Column(
-            modifier = Modifier.padding(horizontal = horizontalPadding),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = horizontalPadding),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(stashString(R.string.navigation_explore_label), style = MaterialTheme.typography.headlineLarge)
-        }
-
-        TextButton(
-            onClick = { controlsExpanded = !controlsExpanded },
-            modifier = Modifier.padding(horizontal = horizontalPadding),
-        ) {
-            Text(stashString(if (controlsExpanded) R.string.explore_hide_controls else R.string.explore_show_controls))
-        }
-
-        if (showControls) {
-        StashScenesToolbar(
-            horizontalPadding = horizontalPadding,
-            isConfigured = isConfigured,
-            searchValue = inputText,
-            onSearchChange = onInputTextChange,
-            onClearSearch = onClearInput,
-            recentSearchTerms = recentSearchTerms,
-            onSubmitSearch = onSubmitSearch,
-            onSearchFavoriteChange = onSearchFavoriteChange,
-            sortValue = pageState.sortOption.label,
-            sortOptions = sortOptions,
-            sortOptionLabel = { it.label },
-            onSelectSort = onSelectSort,
-            sortDirectionLabel = directionLabel(pageState.sortDirection),
-            onToggleSortDirection = onToggleSortDirection,
-            pageSizeValue = stashString(R.string.auto_kr_0414, pageState.pageSize),
-            pageSizeOptions = pageSizeOptions,
-            onSelectPageSize = onSelectPageSize,
-            videoFilter = pageState.videoFilter,
-            savedFilterCount = savedFilterCount,
-            onOpenSavedFilters = onOpenSavedFilters,
-            onOpenFilter = onOpenUnifiedFilter,
-            onOpenTagFilter = onOpenTagFilter,
-            onOpenDateDurationPlaybackFilter = onOpenDateDurationPlaybackFilter,
-            onOpenRatingMediaFormatFilter = onOpenRatingMediaFormatFilter,
-            onOpenLocalLibraryFilter = onOpenLocalLibraryFilter,
-            onToggleRandomShuffle = onToggleRandomShuffle,
-            showFilterShortcuts = false,
-            viewMode = viewMode,
-            onToggleViewMode = {
-                viewMode = if (viewMode == StashScenesViewMode.Grid) StashScenesViewMode.List else StashScenesViewMode.Grid
-            },
-            selectionCount = selectionState.selectedCount,
-            visibleCount = results.size,
-            onClearSelection = { selectionState = selectionState.clear() },
-            onSelectAll = { selectionState = selectionState.selectVisibleScenes(results.map { it.id }) },
-            onInvertSelection = { selectionState = selectionState.invertVisibleSelection(results.map { it.id }) },
-            onPlaySelection = {
-                selectionState.toolbarPlaybackRequest(results)?.let { request ->
-                    selectionState = request.nextSelectionState
-                    onOpenScene(request.startSceneId, request.scenes, pageState.videoFilter.randomShuffle)
-                }
-            },
-            onDeleteSelection = { deleteConfirmation = deleteConfirmation.request(selectionState.selectedSceneIds) },
-        )
-        }
-
-        if (showControls && selectionState.selectedCount == 0) {
-            StashVideoFilterGroupRow(
-                horizontalPadding = horizontalPadding,
-                isConfigured = isConfigured,
-                videoFilter = pageState.videoFilter,
-                savedFilterCount = savedFilterCount,
-                onOpenSavedFilters = onOpenSavedFilters,
-                onOpenFilter = onOpenUnifiedFilter,
-                onOpenTagFilter = onOpenTagFilter,
-                onOpenDateDurationPlaybackFilter = onOpenDateDurationPlaybackFilter,
-                onOpenRatingMediaFormatFilter = onOpenRatingMediaFormatFilter,
-                onOpenLocalLibraryFilter = onOpenLocalLibraryFilter,
-            )
-        }
-
-        if (showControls) StashActiveVideoFilterChipsRow(
-            videoFilter = pageState.videoFilter,
-            horizontalPadding = horizontalPadding,
-            onTagClick = onOpenTagFilter,
-            onClearTags = onClearTags,
-            onDateDurationPlaybackClick = onOpenDateDurationPlaybackFilter,
-            onClearDateRange = onClearDateRange,
-            onClearDurationRange = onClearDurationRange,
-            onClearOCounter = onClearOCounter,
-            onClearPlaybackState = onClearPlaybackState,
-            onRatingMediaFormatClick = onOpenRatingMediaFormatFilter,
-            onClearRatingRange = onClearRatingRange,
-            onClearMediaFormat = onClearMediaFormat,
-            onLocalLibraryClick = onOpenLocalLibraryFilter,
-            onClearLocalFavoriteOnly = onClearLocalFavoriteOnly,
-            onClearSavedFilter = onClearSavedFilter,
-            onRandomShuffleClick = onToggleRandomShuffle,
-            onClearRandomShuffle = onClearRandomShuffle,
-        )
-
-        if (showControls && pageState.hasExploreIntent) {
-            Column(
-                modifier = Modifier.padding(horizontal = horizontalPadding),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(
-                    text = stashString(
-                        R.string.auto_kr_0521,
-                        pageState.query.ifBlank { stashString(R.string.auto_kr_0520) },
-                        pageState.activeFilterCount,
-                        pageState.sortOption.label,
-                        directionSymbol(pageState.sortDirection),
-                        pageState.pageSize,
-                    ),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (results.isNotEmpty() || totalCount != null) {
+                Text(stashString(R.string.navigation_explore_label), style = MaterialTheme.typography.headlineSmall)
+                if (pageState.hasExploreIntent && (results.isNotEmpty() || totalCount != null)) {
                     Text(
-                        text = stashDiscoveryResultCountLabel(totalCount, results.size),
-                        style = MaterialTheme.typography.labelMedium,
+                        text = stashString(R.string.auto_kr_0414, totalCount ?: results.size),
+                        style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
+            Spacer(modifier = Modifier.weight(1f))
+            IconButton(
+                onClick = onToggleRandomShuffle,
+                enabled = isConfigured,
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Shuffle,
+                    contentDescription = stashScenesToolbarRandomActionLabel(pageState.videoFilter.randomShuffle),
+                    tint = if (pageState.videoFilter.randomShuffle) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                )
+            }
+            Box {
+                IconButton(
+                    onClick = { overflowMenuExpanded = true },
+                    enabled = isConfigured,
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.MoreVert,
+                        contentDescription = stashString(R.string.auto_kr_0404),
+                    )
+                }
+                DropdownMenu(
+                    expanded = overflowMenuExpanded,
+                    onDismissRequest = { overflowMenuExpanded = false },
+                ) {
+                    DropdownMenuItem(
+                        text = { Text(stashString(R.string.performers_refresh)) },
+                        onClick = {
+                            overflowMenuExpanded = false
+                            onRefresh()
+                        },
+                        enabled = isConfigured,
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stashScenesToolbarSavedFiltersLabel(savedFilterCount)) },
+                        onClick = {
+                            overflowMenuExpanded = false
+                            onOpenSavedFilters()
+                        },
+                        enabled = isConfigured,
+                    )
+                    DropdownMenuItem(
+                        text = { Text(viewMode.stashScenesToolbarViewModeLabel()) },
+                        onClick = {
+                            overflowMenuExpanded = false
+                            viewMode = if (viewMode == StashScenesViewMode.Grid) {
+                                StashScenesViewMode.List
+                            } else {
+                                StashScenesViewMode.Grid
+                            }
+                        },
+                        enabled = isConfigured,
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stashString(R.string.auto_kr_0414, pageState.pageSize)) },
+                        onClick = {
+                            overflowMenuExpanded = false
+                            pageSizeMenuExpanded = true
+                        },
+                        enabled = isConfigured,
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stashString(R.string.auto_kr_0079)) },
+                        onClick = {
+                            overflowMenuExpanded = false
+                            selectionState = selectionState.selectVisibleScenes(results.map { it.id })
+                        },
+                        enabled = results.isNotEmpty(),
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stashString(R.string.auto_kr_0088)) },
+                        onClick = {
+                            overflowMenuExpanded = false
+                            results.firstOrNull()?.let { first ->
+                                onOpenScene(first.id, results, pageState.videoFilter.randomShuffle)
+                            }
+                        },
+                        enabled = results.isNotEmpty(),
+                    )
+                }
+                DropdownMenu(
+                    expanded = pageSizeMenuExpanded,
+                    onDismissRequest = { pageSizeMenuExpanded = false },
+                ) {
+                    pageSizeOptions.forEach { option ->
+                        DropdownMenuItem(
+                            text = { Text(stashString(R.string.auto_kr_0398, option)) },
+                            trailingIcon = if (option == pageState.pageSize) {
+                                { Icon(Icons.Outlined.Check, contentDescription = null) }
+                            } else {
+                                null
+                            },
+                            onClick = {
+                                pageSizeMenuExpanded = false
+                                onSelectPageSize(option)
+                            },
+                        )
+                    }
+                }
+            }
+        }
+
+        if (selectionState.selectedCount > 0) {
+            ExploreSelectionBar(
+                selectionCount = selectionState.selectedCount,
+                horizontalPadding = horizontalPadding,
+                onClearSelection = { selectionState = selectionState.clear() },
+                onSelectAll = { selectionState = selectionState.selectVisibleScenes(results.map { it.id }) },
+                onInvertSelection = { selectionState = selectionState.invertVisibleSelection(results.map { it.id }) },
+                onPlaySelection = {
+                    selectionState.toolbarPlaybackRequest(results)?.let { request ->
+                        selectionState = request.nextSelectionState
+                        onOpenScene(request.startSceneId, request.scenes, pageState.videoFilter.randomShuffle)
+                    }
+                },
+                onDeleteSelection = { deleteConfirmation = deleteConfirmation.request(selectionState.selectedSceneIds) },
+            )
+        } else {
+            Column(modifier = Modifier.padding(horizontal = horizontalPadding)) {
+                StashDiscoverySearchInput(
+                    value = inputText,
+                    enabled = isConfigured,
+                    onValueChange = onInputTextChange,
+                    onClear = onClearInput,
+                    recentSearchTerms = recentSearchTerms,
+                    onSubmit = onSubmitSearch,
+                    onFavoriteChange = onSearchFavoriteChange,
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Surface(
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.58f),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.weight(1f)) {
+                                TextButton(
+                                    onClick = { sortMenuExpanded = true },
+                                    enabled = isConfigured,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    contentPadding = PaddingValues(horizontal = 8.dp),
+                                ) {
+                                    Text(
+                                        text = pageState.sortOption.label,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        style = MaterialTheme.typography.labelLarge,
+                                    )
+                                }
+                                DropdownMenu(
+                                    expanded = sortMenuExpanded,
+                                    onDismissRequest = { sortMenuExpanded = false },
+                                ) {
+                                    sortOptions.forEach { option ->
+                                        DropdownMenuItem(
+                                            text = { Text(option.label) },
+                                            trailingIcon = if (option == pageState.sortOption) {
+                                                { Icon(Icons.Outlined.Check, contentDescription = null) }
+                                            } else {
+                                                null
+                                            },
+                                            onClick = {
+                                                sortMenuExpanded = false
+                                                onSelectSort(option)
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                            Box(
+                                Modifier
+                                    .width(1.dp)
+                                    .height(28.dp)
+                                    .background(MaterialTheme.colorScheme.outlineVariant),
+                            )
+                            val ascending = pageState.sortDirection == StashSortDirection.Asc
+                            val directionLabel = stashString(if (ascending) R.string.auto_kr_0423 else R.string.auto_kr_0422)
+                            IconButton(
+                                onClick = onToggleSortDirection,
+                                enabled = isConfigured,
+                            ) {
+                                Icon(
+                                    imageVector = if (ascending) Icons.Filled.ArrowDropUp else Icons.Filled.ArrowDropDown,
+                                    contentDescription = directionLabel,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(28.dp),
+                                )
+                            }
+                        }
+                    }
+                    Surface(
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.58f),
+                    ) {
+                        TextButton(
+                            onClick = onOpenUnifiedFilter,
+                            enabled = isConfigured,
+                            modifier = Modifier.fillMaxWidth(),
+                            contentPadding = PaddingValues(horizontal = 8.dp),
+                        ) {
+                            Text(
+                                text = stashScenesToolbarFilterLabel(pageState.activeFilterCount),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.labelLarge,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (pageState.videoFilter.activeFilterCount > 0) {
+            StashActiveVideoFilterChipsRow(
+                videoFilter = pageState.videoFilter,
+                horizontalPadding = horizontalPadding,
+                onTagClick = onOpenTagFilter,
+                onClearTags = onClearTags,
+                onDateDurationPlaybackClick = onOpenDateDurationPlaybackFilter,
+                onClearDateRange = onClearDateRange,
+                onClearDurationRange = onClearDurationRange,
+                onClearOCounter = onClearOCounter,
+                onClearPlaybackState = onClearPlaybackState,
+                onRatingMediaFormatClick = onOpenRatingMediaFormatFilter,
+                onClearRatingRange = onClearRatingRange,
+                onClearMediaFormat = onClearMediaFormat,
+                onLocalLibraryClick = onOpenLocalLibraryFilter,
+                onClearLocalFavoriteOnly = onClearLocalFavoriteOnly,
+                onClearSavedFilter = onClearSavedFilter,
+                onRandomShuffleClick = onToggleRandomShuffle,
+                onClearRandomShuffle = onClearRandomShuffle,
+            )
         }
 
         when {
@@ -944,7 +1105,7 @@ private fun ExploreContent(
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(columns),
                         state = exploreGridState,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
                         contentPadding = PaddingValues(start = horizontalPadding, end = horizontalPadding, bottom = bottomContentPadding),
                         verticalArrangement = Arrangement.spacedBy(StashSpacing.CardGap),
                         horizontalArrangement = Arrangement.spacedBy(gridGap),
@@ -984,7 +1145,7 @@ private fun ExploreContent(
                 } else {
                     LazyColumn(
                         state = exploreListState,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
                         contentPadding = PaddingValues(start = horizontalPadding, end = horizontalPadding, bottom = bottomContentPadding),
                         verticalArrangement = Arrangement.spacedBy(StashSpacing.CardGap),
                     ) {
@@ -1056,13 +1217,97 @@ private fun ExploreFooter(
     }
 }
 
-private fun directionLabel(direction: StashSortDirection): String = when (direction) {
-    StashSortDirection.Desc -> stashString(R.string.auto_kr_0422)
-    StashSortDirection.Asc -> stashString(R.string.auto_kr_0423)
-}
-
-private fun directionSymbol(direction: StashSortDirection): String = when (direction) {
-    StashSortDirection.Desc -> "↓"
-    StashSortDirection.Asc -> "↑"
+@Composable
+private fun ExploreSelectionBar(
+    selectionCount: Int,
+    horizontalPadding: androidx.compose.ui.unit.Dp,
+    onClearSelection: () -> Unit,
+    onSelectAll: () -> Unit,
+    onInvertSelection: () -> Unit,
+    onPlaySelection: () -> Unit,
+    onDeleteSelection: () -> Unit,
+) {
+    var moreExpanded by remember { mutableStateOf(false) }
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = horizontalPadding),
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.primaryContainer,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onClearSelection) {
+                Icon(
+                    imageVector = Icons.Outlined.Clear,
+                    contentDescription = stashString(R.string.auto_kr_0077),
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+            }
+            Text(
+                text = stashScenesToolbarSelectionCountLabel(selectionCount),
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics {
+                        contentDescription = stashScenesToolbarSelectionCountContentDescription(selectionCount)
+                    },
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+            IconButton(onClick = onSelectAll) {
+                Icon(
+                    imageVector = Icons.Outlined.SelectAll,
+                    contentDescription = stashString(R.string.auto_kr_0079),
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+            }
+            IconButton(onClick = onPlaySelection) {
+                Icon(
+                    imageVector = Icons.Outlined.PlayArrow,
+                    contentDescription = stashString(R.string.auto_kr_0039),
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+            }
+            IconButton(onClick = onDeleteSelection) {
+                Icon(
+                    imageVector = Icons.Outlined.Delete,
+                    contentDescription = stashString(R.string.auto_kr_0081),
+                    tint = MaterialTheme.colorScheme.error,
+                )
+            }
+            Box {
+                IconButton(onClick = { moreExpanded = true }) {
+                    Icon(
+                        imageVector = Icons.Outlined.MoreVert,
+                        contentDescription = stashString(R.string.auto_kr_0405),
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                }
+                DropdownMenu(
+                    expanded = moreExpanded,
+                    onDismissRequest = { moreExpanded = false },
+                ) {
+                    DropdownMenuItem(
+                        text = { Text(stashString(R.string.auto_kr_0089)) },
+                        onClick = {
+                            moreExpanded = false
+                            onInvertSelection()
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stashString(R.string.auto_kr_0077)) },
+                        onClick = {
+                            moreExpanded = false
+                            onClearSelection()
+                        },
+                    )
+                }
+            }
+        }
+    }
 }
 

@@ -87,11 +87,7 @@ fun buildPlayerOverlayTitle(
     streamTitle: String,
     sourceLabel: String,
     isFoldLikeLayout: Boolean,
-): String = buildList {
-    add(streamTitle)
-    add(sourceLabel)
-    if (isFoldLikeLayout) add("Fold layout")
-}.joinToString(" · ")
+): String = streamTitle
 
 fun StashStream.toPlayerSceneCardModel(
     currentPositionMs: Long,

@@ -95,6 +95,6 @@ data class PlayerPresentationRouteStateUpdate(
 fun shouldExitPlayerFromFullscreenBack(
     fullscreenPlayerActive: Boolean,
     isLandscape: Boolean,
-): Boolean = fullscreenPlayerActive && isLandscape
+): Boolean = false
 
 fun allowsPlayerPresentationModeChanges(isLandscape: Boolean): Boolean = !isLandscape

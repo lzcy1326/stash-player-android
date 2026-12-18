@@ -26,4 +26,23 @@ class PlayerPresentationRouteStateTest {
         assertEquals(PlayerPresentationMode.WatchPage, state.targetMode)
         assertFalse(state.landscapeAutoFullscreen)
     }
+
+    @Test
+    fun fullscreenBackAlwaysReturnsToWatchPageInsteadOfExitingPlayer() {
+        assertFalse(shouldExitPlayerFromFullscreenBack(fullscreenPlayerActive = true, isLandscape = true))
+        assertFalse(shouldExitPlayerFromFullscreenBack(fullscreenPlayerActive = true, isLandscape = false))
+        assertFalse(shouldExitPlayerFromFullscreenBack(fullscreenPlayerActive = false, isLandscape = false))
+    }
+
+    @Test
+    fun buildPlayerOverlayTitleOmitsStreamSourceAndFoldLayout() {
+        assertEquals(
+            "Sample Title",
+            buildPlayerOverlayTitle(
+                streamTitle = "Sample Title",
+                sourceLabel = "Direct stream",
+                isFoldLikeLayout = true,
+            ),
+        )
+    }
 }

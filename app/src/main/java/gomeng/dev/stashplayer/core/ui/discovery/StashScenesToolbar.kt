@@ -1,6 +1,7 @@
 package gomeng.dev.stashplayer.core.ui.discovery
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -514,6 +515,7 @@ fun StashDiscoverySearchInput(
                 .then(if (onSubmit != null) Modifier.menuAnchor(MenuAnchorType.PrimaryEditable, enabled) else Modifier),
             enabled = enabled,
             singleLine = true,
+            shape = RoundedCornerShape(14.dp),
             label = { Text(stashString(R.string.auto_kr_0003)) },
             placeholder = { Text(stashString(R.string.auto_kr_0402)) },
             leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },

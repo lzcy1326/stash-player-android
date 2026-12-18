@@ -654,8 +654,15 @@ private fun RealPlayerRoute(
     }
 
     fun exitFullscreenToWatchPage() {
+        locked = false
+        lockedUnlockVisible = false
+        orientationLockedByLockButton = false
         val update = presentationRouteState.exitFullscreenToWatchPage()
         presentationRouteState = update.state
+        onPresentationStateChange(PlayerPresentationMode.WatchPage, false)
+        if (isLandscape) {
+            onRequestLandscape(false)
+        }
         if (update.refreshControls) {
             controlsVisible = true
             lastControlInteractionAtMs = System.currentTimeMillis()
@@ -916,7 +923,7 @@ private fun RealPlayerRoute(
             PlayerBackAction.DismissDebugSurface -> Unit
             PlayerBackAction.HideControls -> controlsVisible = false
             PlayerBackAction.ExitPlayer -> {
-                if (fullscreenPlayerActive) {
+                if (fullscreenPlayerActive || isLandscape) {
                     exitFullscreenToWatchPage()
                 } else {
                     onExitPlayer()
@@ -1165,10 +1172,6 @@ private fun RealPlayerRoute(
         )
         playbackPrepared = true
         reprepareStartPositionMs = null
-        hudText = PlayerStreamSelectionController.activeSourceHudText(
-            sourceLabel = activeCandidate.sourceLabel,
-            sourceTypeLabel = activeCandidate.sourceType.displayName,
-        )
         markPlayerInteraction()
     }
 
@@ -1975,7 +1978,7 @@ private fun RealPlayerRoute(
         onExitPlayer = {
             if (shouldExitPlayerFromFullscreenBack(fullscreenPlayerActive, isLandscape)) {
                 onExitPlayer()
-            } else if (fullscreenPlayerActive) {
+            } else if (fullscreenPlayerActive || isLandscape) {
                 exitFullscreenToWatchPage()
             } else {
                 onExitPlayer()
@@ -2322,6 +2325,7 @@ private fun RealPlayerRoute(
         if (resumePromptVisible) {
             ResumePlaybackPrompt(
                 resumePositionMs = resolvedResumeStartPositionMs,
+                isFullscreenChrome = fullscreenChromeActive,
                 onRestart = {
                     markPlayerInteraction()
                     if (playbackPrepared) controller.seekTo(0L) else resumeStartPositionMs = 0L
@@ -2670,15 +2674,20 @@ private fun StashTagDialog(
 @Composable
 private fun ResumePlaybackPrompt(
     resumePositionMs: Long,
+    isFullscreenChrome: Boolean,
     onRestart: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(
         modifier = modifier
-            .padding(start = 12.dp, end = 12.dp, bottom = 68.dp)
+            .padding(
+                start = 12.dp,
+                end = 12.dp,
+                bottom = if (isFullscreenChrome) 72.dp else 44.dp,
+            )
             .widthIn(max = 500.dp)
             .background(Color.Black.copy(alpha = 0.85f), RoundedCornerShape(50))
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 12.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
