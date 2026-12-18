@@ -1,18 +1,18 @@
 {
   "phone": {
-    "versionName": "1.15.0-lzcy1.7.1",
-    "versionCode": 65010701,
-    "apkUrl": "https://github.com/lzcy1326/stash-player-android/releases/download/phone-v1.15.0-lzcy1.7.1/StashPlayer-Mobile-1.15.0-lzcy1.7.1.apk",
-    "releaseUrl": "https://github.com/lzcy1326/stash-player-android/releases/tag/phone-v1.15.0-lzcy1.7.1",
-    "sha256": "1b470734ba8c26f827e5e13069bc86b8815aa330b779b6af07c4197e36f29343",
-    "notes": "应用内更新接入国内加速节点与仓库远端节点配置，支持手动切源、自动回退与 SHA-256 校验，修复切后台恢复节点列表丢失并统一速率显示为 KB/s、MB/s。"
-  },
-  "tv": {
     "versionName": "1.15.0-lzcy1.7.2",
     "versionCode": 65010702,
-    "apkUrl": "https://github.com/lzcy1326/stash-player-android/releases/download/tv-v1.15.0-lzcy1.7.2/StashPlayer-TV-1.15.0-lzcy1.7.2.apk",
-    "releaseUrl": "https://github.com/lzcy1326/stash-player-android/releases/tag/tv-v1.15.0-lzcy1.7.2",
-    "sha256": "96f3c84e0c5652e1d947804b96e21de8f1306c8c5a729fabb0f069f71506bd34",
-    "notes": "电视端更新接入国内加速节点与仓库远端节点配置，修复退出后台返回后节点选择消失问题，支持遥控器切源与 SHA-256 校验，统一速率单位为 KB/s、MB/s。"
+    "apkUrl": "https://github.com/lzcy1326/stash-player-android/releases/download/phone-v1.15.0-lzcy1.7.2/StashPlayer-Mobile-1.15.0-lzcy1.7.2.apk",
+    "releaseUrl": "https://github.com/lzcy1326/stash-player-android/releases/tag/phone-v1.15.0-lzcy1.7.2",
+    "sha256": "74b0908fde47bff27fac649e7b3355a46e8116b550538c7e44b6107eca8f1f2c",
+    "notes": "新增任务中心与单部影片刮削（复用 Stash 配置），重构探索页并统一一级页头布局，优先硬解卡片预览视频并复用静音播放器，修复全屏返回与续播提示位置，电视扫码配对新增「仅本次生效」。"
+  },
+  "tv": {
+    "versionName": "1.15.0-lzcy1.7.3",
+    "versionCode": 65010703,
+    "apkUrl": "https://github.com/lzcy1326/stash-player-android/releases/download/tv-v1.15.0-lzcy1.7.3/StashPlayer-TV-1.15.0-lzcy1.7.3.apk",
+    "releaseUrl": "https://github.com/lzcy1326/stash-player-android/releases/tag/tv-v1.15.0-lzcy1.7.3",
+    "sha256": "f06c03e4efcb260015026d38b853388513462878ab0801fd55a5e91274951c2e",
+    "notes": "卡片预览改为优先硬解视频并复用静音播放器，支持扫码「仅本次生效」临时配对（自动清空旧配置，退出重进失效），优化遥控器搜索输入框焦点权重。"
   }
 }
