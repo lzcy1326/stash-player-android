@@ -230,7 +230,7 @@
     <string name="settings_back_button">뒤로</string>
     <string name="settings_row_open_indicator">&gt;</string>
     <string name="settings_category_server_title">서버</string>
-    <string name="settings_category_server_description">Stash 서버 연결과 Hybrid 추천 상태를 관리합니다.</string>
+    <string name="settings_category_server_description">Stash 서버 연결을 관리합니다.</string>
     <string name="settings_category_security_title">보안</string>
     <string name="settings_category_security_description">기기 인증으로 앱 접근을 보호합니다.</string>
     <string name="settings_category_playback_title">재생</string>

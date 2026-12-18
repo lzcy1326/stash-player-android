@@ -57,13 +57,11 @@ import gomeng.dev.stashplayer.core.debug.StashDebugLogBuffer
 import gomeng.dev.stashplayer.core.local.StashLocalLibraryRepository
 import gomeng.dev.stashplayer.core.network.StashGraphQlClient
 import gomeng.dev.stashplayer.core.network.StashLoginClient
-import gomeng.dev.stashplayer.core.network.StashPluginRecommendationStatusClient
 import gomeng.dev.stashplayer.core.network.StashServerProfile
 import gomeng.dev.stashplayer.core.network.StashSettingsRepository
 import gomeng.dev.stashplayer.core.network.StashStreamPreference
 import gomeng.dev.stashplayer.core.network.canAttemptStashCredentialTransport
 import gomeng.dev.stashplayer.core.network.StashServerAuthMode
-import gomeng.dev.stashplayer.core.network.toSettingsStatusCopy
 import gomeng.dev.stashplayer.core.player.FastPlaybackHoldSpeedPreference
 import gomeng.dev.stashplayer.core.player.PlaybackOrientationMode
 import gomeng.dev.stashplayer.core.player.PlaybackEndAction
@@ -677,13 +675,6 @@ data class LanguageOption(
     @StringRes val description: Int,
 )
 
-object HybridRecommendationSettingCopy {
-    @StringRes val sectionTitle = R.string.settings_recommendation_section_title
-    @StringRes val statusDescription = R.string.settings_recommendation_status_description
-    @StringRes val fallbackDescription = R.string.settings_recommendation_fallback_description
-    @StringRes val testButton = R.string.settings_recommendation_test_button
-}
-
 @Composable
 fun SettingsRoute(
     isFoldLikeLayout: Boolean,
@@ -793,7 +784,6 @@ private fun ServerSettingsContent(onOpenOnboarding: () -> Unit) {
     val context = LocalContext.current
     val repository = remember(context) { StashSettingsRepository(context) }
     val savedProfile by repository.savedServerProfile.collectAsState(initial = null)
-    val runtimeProfile by repository.serverProfile.collectAsState(initial = null)
     val coroutineScope = rememberCoroutineScope()
 
     var serverName by remember { mutableStateOf("Home") }
@@ -805,8 +795,6 @@ private fun ServerSettingsContent(onOpenOnboarding: () -> Unit) {
     var authMode by remember { mutableStateOf(SettingsServerAuthModeOption.LinkOnly) }
     var allowInsecureLocalApiKey by remember { mutableStateOf(true) }
     var isSaving by remember { mutableStateOf(false) }
-    var recommendationStatusText by remember { mutableStateOf<String?>(null) }
-    var recommendationStatusIsSuccess by remember { mutableStateOf(true) }
     var statusText by remember { mutableStateOf<String?>(null) }
     var errorText by remember { mutableStateOf<String?>(null) }
 
@@ -1064,48 +1052,6 @@ private fun ServerSettingsContent(onOpenOnboarding: () -> Unit) {
                 },
                 modifier = Modifier.fillMaxWidth(),
             ) { Text(stringResource(R.string.settings_server_clear_button)) }
-        }
-    }
-
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(stringResource(HybridRecommendationSettingCopy.sectionTitle), style = MaterialTheme.typography.titleMedium)
-            recommendationStatusText?.let { text ->
-                Text(
-                    text,
-                    color = if (recommendationStatusIsSuccess) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.error
-                    },
-                )
-            }
-            Button(
-                onClick = {
-                    coroutineScope.launch {
-                        recommendationStatusText = context.getString(R.string.settings_recommendation_testing)
-                        recommendationStatusIsSuccess = true
-                        val activeProfile = runtimeProfile
-                        if (activeProfile == null) {
-                            recommendationStatusText = context.getString(R.string.settings_recommendation_no_stash_server)
-                            recommendationStatusIsSuccess = false
-                            return@launch
-                        }
-                        val copy = StashPluginRecommendationStatusClient(
-                            StashGraphQlClient(activeProfile),
-                        ).check().toSettingsStatusCopy()
-                        recommendationStatusText = copy.message
-                        recommendationStatusIsSuccess = copy.isSuccess
-                        if (!copy.isSuccess) {
-                            StashDebugLogBuffer.record("Settings", "Hybrid recommendation status failed: ${copy.message}")
-                        }
-                    }
-                },
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text(stringResource(HybridRecommendationSettingCopy.testButton)) }
         }
     }
 }

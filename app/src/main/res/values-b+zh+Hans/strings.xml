@@ -230,7 +230,7 @@
     <string name="settings_back_button">返回</string>
     <string name="settings_row_open_indicator">&gt;</string>
     <string name="settings_category_server_title">服务器</string>
-    <string name="settings_category_server_description">管理 Stash 服务器连接和 Hybrid 推荐状态。</string>
+    <string name="settings_category_server_description">管理 Stash 服务器连接。</string>
     <string name="settings_category_security_title">安全</string>
     <string name="settings_category_security_description">通过设备身份验证保护应用访问。</string>
     <string name="settings_category_playback_title">播放</string>
