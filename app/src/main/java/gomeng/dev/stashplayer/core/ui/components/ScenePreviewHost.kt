@@ -1,5 +1,7 @@
 package gomeng.dev.stashplayer.core.ui.components
 
+import android.content.Context
+import android.view.TextureView
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
@@ -26,9 +28,14 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.media3.common.C
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.ExoPlayer
 import gomeng.dev.stashplayer.core.model.SceneCardModel
 import gomeng.dev.stashplayer.core.network.StashServerProfile
 import kotlinx.coroutines.CompletableDeferred
@@ -58,7 +65,44 @@ internal class ScenePreviewTurn(val card: Any) {
     val finished = CompletableDeferred<Unit>()
 }
 
-private class ScenePreviewState(val profile: StashServerProfile) {
+internal class SharedScenePreviewPlayer(private val appContext: Context) {
+    private var instance: ExoPlayer? = null
+
+    @androidx.annotation.OptIn(UnstableApi::class)
+    fun acquire(): ExoPlayer = instance ?: ExoPlayer.Builder(appContext)
+        .setLoadControl(
+            DefaultLoadControl.Builder()
+                .setBufferDurationsMs(1_500, 6_000, 250, 500)
+                .build(),
+        )
+        .build()
+        .apply {
+            volume = 0f
+            trackSelectionParameters = trackSelectionParameters.buildUpon()
+                .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
+                .build()
+        }
+        .also { instance = it }
+
+    fun stopAndClear(textureView: TextureView?) {
+        val player = instance ?: return
+        player.playWhenReady = false
+        player.stop()
+        player.clearMediaItems()
+        player.clearVideoTextureView(textureView)
+    }
+
+    fun release() {
+        instance?.release()
+        instance = null
+    }
+}
+
+private class ScenePreviewState(
+    val profile: StashServerProfile,
+    appContext: Context,
+) {
+    val sharedPlayer = SharedScenePreviewPlayer(appContext)
     val cards = mutableStateMapOf<Any, ScenePreviewBounds>()
     var viewport by mutableStateOf(Rect.Zero)
     var armed by mutableStateOf(true)
@@ -87,6 +131,8 @@ internal fun ScenePreviewHost(
     enabled: Boolean,
     content: @Composable BoxScope.() -> Unit,
 ) {
+    val context = LocalContext.current
+    val appContext = remember(context) { context.applicationContext }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var resumed by remember(lifecycle) { mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
     DisposableEffect(lifecycle) {
@@ -94,8 +140,11 @@ internal fun ScenePreviewHost(
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
-    val state = remember(routeKey, profile, enabled, resumed) {
-        if (enabled && resumed && profile != null) ScenePreviewState(profile) else null
+    val state = remember(routeKey, profile, enabled, resumed, appContext) {
+        if (enabled && resumed && profile != null) ScenePreviewState(profile, appContext) else null
+    }
+    DisposableEffect(state) {
+        onDispose { state?.sharedPlayer?.release() }
     }
     LaunchedEffect(state) {
         if (state == null) return@LaunchedEffect
@@ -169,6 +218,6 @@ internal fun rememberSceneCardPreview(scene: SceneCardModel, enabled: Boolean): 
     }
     val turn = state.active?.takeIf { it.card === card }
     return SceneCardPreview(modifier, playing = turn != null) { placement ->
-        if (turn != null) ScenePreviewMedia(scene, state.profile, turn, placement)
+        if (turn != null) ScenePreviewMedia(scene, state.profile, turn, placement, state.sharedPlayer)
     }
 }

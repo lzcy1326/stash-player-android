@@ -45,4 +45,24 @@ class ScenePreviewFocusTest {
         val bounds = Rect(left, top, left + 150f, top + 100f)
         return ScenePreviewBounds(bounds, bounds, canPreview)
     }
+
+    @Test
+    fun sourceOrderPrefersHardwareVideoThenWebpFallback() {
+        assertEquals(
+            listOf(ScenePreviewSourceKind.Video, ScenePreviewSourceKind.Webp),
+            resolveScenePreviewSourceOrder(hasVideoUrl = true, hasWebpUrl = true),
+        )
+        assertEquals(
+            listOf(ScenePreviewSourceKind.Video),
+            resolveScenePreviewSourceOrder(hasVideoUrl = true, hasWebpUrl = false),
+        )
+        assertEquals(
+            listOf(ScenePreviewSourceKind.Webp),
+            resolveScenePreviewSourceOrder(hasVideoUrl = false, hasWebpUrl = true),
+        )
+        assertEquals(
+            emptyList<ScenePreviewSourceKind>(),
+            resolveScenePreviewSourceOrder(hasVideoUrl = false, hasWebpUrl = false),
+        )
+    }
 }
