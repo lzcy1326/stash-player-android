@@ -430,6 +430,7 @@ class StashSettingsRepository(private val context: Context) {
         context.stashSettingsDataStore.edit { prefs ->
             prefs.remove(Keys.Name)
             prefs.remove(Keys.BaseUrl)
+            prefs.remove(Keys.FallbackBaseUrl)
             prefs.remove(Keys.ApiKey)
             prefs.remove(Keys.AuthMode)
             prefs.remove(Keys.SessionCookie)

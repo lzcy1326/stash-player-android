@@ -150,6 +150,9 @@ private fun StashTvApp(demoProfile: StashServerProfile?, backgroundEpoch: Int) {
             }
         }
     }
+    BackHandler(enabled = temporarySession && page == TvPrivacyPage.Home && !locked) {
+        activity.finish()
+    }
 
     LaunchedEffect(repository) {
         val saved = demoProfile ?: repository.savedServerProfile.first()
@@ -271,6 +274,7 @@ private fun StashTvApp(demoProfile: StashServerProfile?, backgroundEpoch: Int) {
                 profile = if (temporarySession) null else server,
                 onBack = if (server == null) null else ({ show(TvPrivacyPage.Settings) }),
                 saveProfile = { if (demoProfile == null) repository.saveServerProfile(it) },
+                clearProfile = { if (demoProfile == null) repository.clearServerProfile() },
                 onConnected = {
                     profile = it.saved
                     activeProfile = it.active
@@ -304,10 +308,11 @@ private fun TvServerSetup(
     profile: StashServerProfile?,
     onBack: (() -> Unit)?,
     saveProfile: suspend (StashServerProfile) -> Unit,
+    clearProfile: suspend () -> Unit,
     onConnected: (TvConnectedServer) -> Unit,
 ) {
-    var address by remember { mutableStateOf(profile?.baseUrl.orEmpty()) }
-    var apiKey by remember { mutableStateOf(profile?.apiKey.orEmpty()) }
+    var address by remember(profile) { mutableStateOf(profile?.baseUrl.orEmpty()) }
+    var apiKey by remember(profile) { mutableStateOf(profile?.apiKey.orEmpty()) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<Int?>(null) }
     var showPairing by remember { mutableStateOf(false) }
@@ -349,6 +354,7 @@ private fun TvServerSetup(
         TvServerPairingDialog(
             onDismiss = { showPairing = false },
             saveProfile = saveProfile,
+            clearProfile = clearProfile,
             onConnected = onConnected,
         )
     }

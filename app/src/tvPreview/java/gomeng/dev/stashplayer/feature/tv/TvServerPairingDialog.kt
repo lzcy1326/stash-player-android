@@ -53,6 +53,7 @@ private fun formatPairingTargetHost(url: String): String? = runCatching {
 internal fun TvServerPairingDialog(
     onDismiss: () -> Unit,
     saveProfile: suspend (StashServerProfile) -> Unit,
+    clearProfile: suspend () -> Unit,
     onConnected: (TvConnectedServer) -> Unit,
 ) {
     val context = LocalContext.current
@@ -107,6 +108,8 @@ internal fun TvServerPairingDialog(
                             val result = connectTvServer(transfer.profile)
                             if (transfer.persist) {
                                 saveProfile(result.saved)
+                            } else {
+                                clearProfile()
                             }
                             saved = result.copy(persisted = transfer.persist)
                             if (transfer.persist) {
