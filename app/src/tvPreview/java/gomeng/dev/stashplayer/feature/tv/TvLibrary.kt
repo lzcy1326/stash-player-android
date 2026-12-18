@@ -26,6 +26,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -55,6 +56,9 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import gomeng.dev.stashplayer.R
 import gomeng.dev.stashplayer.core.local.RecentSearchTerm
 import gomeng.dev.stashplayer.core.local.StashLocalLibraryRepository
@@ -67,6 +71,7 @@ import gomeng.dev.stashplayer.core.network.StashGraphQlClient
 import gomeng.dev.stashplayer.core.network.StashServerProfile
 import gomeng.dev.stashplayer.core.ui.components.ScenePreviewMedia
 import gomeng.dev.stashplayer.core.ui.components.ScenePreviewTurn
+import gomeng.dev.stashplayer.core.ui.components.SharedScenePreviewPlayer
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -293,6 +298,25 @@ internal fun TvLibrary(
         return
     }
 
+    val appContext = remember(context) { context.applicationContext }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var resumed by remember(lifecycle) {
+        mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
+    }
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, _ ->
+            resumed = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+    val sharedPreviewPlayer = remember(profile, scope, resumed, appContext) {
+        if (resumed) SharedScenePreviewPlayer(appContext) else null
+    }
+    DisposableEffect(sharedPreviewPlayer) {
+        onDispose { sharedPreviewPlayer?.release() }
+    }
+
     LaunchedEffect(focusScene) {
         val target = focusScene ?: return@LaunchedEffect
         val index = scenes.indexOfFirst { it.id == target }
@@ -317,9 +341,9 @@ internal fun TvLibrary(
             topAnchored = true
         }
     }
-    LaunchedEffect(focusedSceneId, selected, showSearchHistory, scenes) {
+    LaunchedEffect(focusedSceneId, selected, showSearchHistory, scenes, resumed) {
         previewTurn = null
-        if (selected != null || showSearchHistory) return@LaunchedEffect
+        if (selected != null || showSearchHistory || !resumed) return@LaunchedEffect
         val scene = scenes.firstOrNull { it.id == focusedSceneId } ?: return@LaunchedEffect
         if (scene.previewWebpUrl.isNullOrBlank() && scene.previewVideoUrl.isNullOrBlank()) return@LaunchedEffect
         delay(900)
@@ -485,9 +509,11 @@ internal fun TvLibrary(
                         startFromBeginning = false
                         playing = true
                     },
-                    isPreviewing = activeTurn != null,
+                    isPreviewing = activeTurn != null && sharedPreviewPlayer != null,
                     previewContent = activeTurn?.let { turn ->
-                        { ScenePreviewMedia(scene, profile, turn, Modifier.fillMaxSize()) }
+                        sharedPreviewPlayer?.let { player ->
+                            { ScenePreviewMedia(scene, profile, turn, Modifier.fillMaxSize(), sharedPlayer = player) }
+                        }
                     },
                 )
             }
