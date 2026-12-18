@@ -133,7 +133,17 @@ class StashGraphQlClient(
     }
 
     suspend fun findServerLibrarySettings(): StashServerLibrarySettings {
-        return parseServerLibrarySettingsResponse(execute(SERVER_LIBRARY_SETTINGS_QUERY))
+        return try {
+            parseServerLibrarySettingsResponse(execute(SERVER_LIBRARY_SETTINGS_QUERY))
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (error: IllegalStateException) {
+            if (error.isGraphQlError()) {
+                parseServerLibrarySettingsResponse(execute(SERVER_LIBRARY_SETTINGS_LEGACY_QUERY))
+            } else {
+                throw error
+            }
+        }
     }
 
     suspend fun findServerTaskSettings(): StashServerLibrarySettings {
@@ -143,13 +153,16 @@ class StashGraphQlClient(
             throw cancelled
         } catch (error: IllegalStateException) {
             // Backward compatibility when an older Stash server rejects new fields in SERVER_TASK_SETTINGS_QUERY.
-            if (error.message?.startsWith("Stash GraphQL error") == true) {
+            if (error.isGraphQlError()) {
                 findServerLibrarySettings()
             } else {
                 throw error
             }
         }
     }
+
+    private fun Throwable.isGraphQlError(): Boolean =
+        message?.contains("GraphQL error", ignoreCase = true) == true
 
     suspend fun listSceneScrapers(): List<StashScraperInfo> {
         return parseListScrapersResponse(execute(LIST_SCENE_SCRAPERS_QUERY))
@@ -784,6 +797,29 @@ class StashGraphQlClient(
                     scanGenerateThumbnails
                     scanGenerateImagePhashes
                     scanGenerateClipPreviews
+                  }
+                }
+                ui
+              }
+            }
+        """
+
+        val SERVER_LIBRARY_SETTINGS_LEGACY_QUERY = """
+            query ServerLibrarySettingsLegacy {
+              configuration {
+                general {
+                  createGalleriesFromFolders
+                  stashes { path }
+                }
+                defaults {
+                  scan {
+                    rescan
+                    scanGenerateCovers
+                    scanGeneratePreviews
+                    scanGenerateImagePreviews
+                    scanGenerateSprites
+                    scanGeneratePhashes
+                    scanGenerateThumbnails
                   }
                 }
                 ui

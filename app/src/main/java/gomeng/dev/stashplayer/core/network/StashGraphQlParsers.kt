@@ -481,11 +481,11 @@ private data class ApiConfiguration(
     val ui: Map<String, Any?>? = null,
 ) {
     fun toServerLibrarySettings(): StashServerLibrarySettings {
-        val defaultOptions = defaults?.scan?.toDomain() ?: StashScanOptions()
+        val systemDefaults = defaults?.scan?.toDomain() ?: StashScanOptions()
         return StashServerLibrarySettings(
             createGalleriesFromFolders = general?.createGalleriesFromFolders == true,
             libraryPaths = general?.stashes.orEmpty().mapNotNull { it.path?.takeIf(String::isNotEmpty) },
-            scanOptions = ui.scanOptionsOrNull(defaultOptions) ?: defaultOptions,
+            scanOptions = ui.scanOptionsOrNull(base = StashScanOptions()) ?: systemDefaults,
             stashBoxes = general?.stashBoxes.orEmpty().mapNotNull { it.toDomainOrNull() },
             identifyDefaults = defaults?.identify?.toDomain(),
         )
@@ -729,10 +729,17 @@ private data class ApiScanOptions(
     )
 }
 
+private fun Map<*, *>.getIgnoreCase(key: String): Any? =
+    this[key] ?: entries.firstOrNull { it.key?.toString().equals(key, ignoreCase = true) }?.value
+
 private fun Map<String, Any?>?.scanOptionsOrNull(base: StashScanOptions): StashScanOptions? {
-    val taskDefaults = this?.get("taskDefaults") as? Map<*, *> ?: return null
-    val scan = taskDefaults["scan"] as? Map<*, *> ?: return null
-    fun flag(name: String): Boolean? = scan[name] as? Boolean
+    val taskDefaults = this?.getIgnoreCase("taskDefaults") as? Map<*, *> ?: return null
+    val scan = taskDefaults.getIgnoreCase("scan") as? Map<*, *> ?: return null
+    fun flag(name: String): Boolean? = when (val value = scan.getIgnoreCase(name)) {
+        is Boolean -> value
+        is String -> value.toBooleanStrictOrNull()
+        else -> null
+    }
     return ApiScanOptions(
         scanGenerateCovers = flag("scanGenerateCovers"),
         scanGeneratePreviews = flag("scanGeneratePreviews"),

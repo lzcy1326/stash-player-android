@@ -152,6 +152,7 @@ internal fun ServerTasksContent() {
                 stashBoxes = settings.stashBoxes
                 identifyDefaults = settings.identifyDefaults
                 settingsLoaded = true
+                StashDebugLogBuffer.record("Tasks", "Loaded scanOptions=${settings.scanOptions}")
                 scrapers = runCatching { client.listSceneScrapers() }.getOrDefault(emptyList())
             }
             .onFailure {
@@ -213,7 +214,18 @@ internal fun ServerTasksContent() {
         statusText = null
         errorText = null
         coroutineScope.launch {
-            runCatching { StashGraphQlClient(activeProfile).scanMetadata(scanOptions, paths) }
+            runCatching {
+                val client = StashGraphQlClient(activeProfile)
+                val effectiveOptions = runCatching { client.findServerTaskSettings().scanOptions }
+                    .getOrNull()
+                    ?.also { scanOptions = it }
+                    ?: scanOptions
+                StashDebugLogBuffer.record(
+                    "Tasks",
+                    "Submitting metadataScan options=$effectiveOptions paths=${paths?.size ?: 0}",
+                )
+                client.scanMetadata(effectiveOptions, paths)
+            }
                 .onSuccess {
                     if (runtimeProfile != activeProfile) return@onSuccess
                     statusText = context.getString(R.string.settings_tasks_scan_started)
@@ -434,6 +446,8 @@ internal fun ServerTasksContent() {
 
     ScanTaskCard(
         loading = isSettingsLoading,
+        settingsLoaded = settingsLoaded,
+        scanOptions = scanOptions,
         enabled = serverReady && !isSubmittingScan,
         onScanAll = { showScanAllConfirm = true },
         onScanFolders = { openSelectiveDialog(SelectiveTaskMode.Scan) },
@@ -573,20 +587,47 @@ private fun ServerTaskJobRow(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ScanTaskCard(
     loading: Boolean,
+    settingsLoaded: Boolean,
+    scanOptions: StashScanOptions,
     enabled: Boolean,
     onScanAll: () -> Unit,
     onScanFolders: () -> Unit,
 ) {
+    val activeOptionLabels = listOfNotNull(
+        R.string.settings_server_scan_generate_covers.takeIf { scanOptions.scanGenerateCovers },
+        R.string.settings_server_scan_generate_previews.takeIf { scanOptions.scanGeneratePreviews },
+        R.string.settings_server_scan_generate_image_previews.takeIf {
+            scanOptions.scanGeneratePreviews && scanOptions.scanGenerateImagePreviews
+        },
+        R.string.settings_server_scan_generate_sprites.takeIf { scanOptions.scanGenerateSprites },
+        R.string.settings_server_scan_generate_video_phashes.takeIf { scanOptions.scanGeneratePhashes },
+        R.string.settings_server_scan_generate_thumbnails.takeIf { scanOptions.scanGenerateThumbnails },
+        R.string.settings_server_scan_generate_image_phashes.takeIf { scanOptions.scanGenerateImagePhashes },
+        R.string.settings_server_scan_generate_clip_previews.takeIf { scanOptions.scanGenerateClipPreviews },
+        R.string.settings_server_scan_force_rescan.takeIf { scanOptions.rescan },
+    ).map { stringResource(it) }
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(stringResource(R.string.settings_tasks_scan_title), style = MaterialTheme.typography.titleMedium)
-            if (loading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            if (loading) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            } else if (settingsLoaded && activeOptionLabels.isNotEmpty()) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    activeOptionLabels.forEach { label ->
+                        SuggestionChip(onClick = {}, enabled = false, label = { Text(label) })
+                    }
+                }
+            }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
                     onClick = onScanAll,

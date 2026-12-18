@@ -250,4 +250,69 @@ class StashServerTasksContractTest {
             ),
         )
     }
+
+    @Test
+    fun parseServerLibrarySettingsUsesStashWebCoverDefaultWhenUiScanOmitsCoversAndAcceptsLowercaseKeys() {
+        val omittedCoverJson = """
+            {
+              "data": {
+                "configuration": {
+                  "general": {
+                    "createGalleriesFromFolders": false,
+                    "stashes": [{"path": "/media"}]
+                  },
+                  "defaults": {
+                    "scan": {
+                      "scanGenerateCovers": false,
+                      "scanGeneratePreviews": false
+                    }
+                  },
+                  "ui": {
+                    "taskDefaults": {
+                      "scan": {
+                        "scanGeneratePreviews": true
+                      }
+                    }
+                  }
+                }
+              }
+            }
+        """.trimIndent()
+
+        val omittedResult = parseServerLibrarySettingsResponse(omittedCoverJson)
+        assertTrue(omittedResult.scanOptions.scanGenerateCovers)
+        assertTrue(omittedResult.scanOptions.scanGeneratePreviews)
+
+        val lowercaseJson = """
+            {
+              "data": {
+                "configuration": {
+                  "general": {
+                    "createGalleriesFromFolders": false,
+                    "stashes": []
+                  },
+                  "defaults": {
+                    "scan": {
+                      "scanGenerateCovers": false
+                    }
+                  },
+                  "ui": {
+                    "taskdefaults": {
+                      "scan": {
+                        "scangeneratecovers": true,
+                        "scangeneratepreviews": true,
+                        "scangeneratesprites": true
+                      }
+                    }
+                  }
+                }
+              }
+            }
+        """.trimIndent()
+
+        val lowercaseResult = parseServerLibrarySettingsResponse(lowercaseJson)
+        assertTrue(lowercaseResult.scanOptions.scanGenerateCovers)
+        assertTrue(lowercaseResult.scanOptions.scanGeneratePreviews)
+        assertTrue(lowercaseResult.scanOptions.scanGenerateSprites)
+    }
 }
