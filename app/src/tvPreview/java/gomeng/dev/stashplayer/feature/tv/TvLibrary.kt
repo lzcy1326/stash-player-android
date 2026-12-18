@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -19,10 +18,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,17 +35,16 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -105,8 +100,9 @@ internal fun TvLibrary(
     val pageSize = columns * TvGridRowsPerPage
     val spotlightHeight = (configuration.screenHeightDp * TvSpotlightHeightFraction).dp
     val keyboard = LocalSoftwareKeyboardController.current
-    val focusManager = LocalFocusManager.current
     val searchButton = remember { FocusRequester() }
+    val searchInputFocus = remember { FocusRequester() }
+    var searchButtonFocused by remember { mutableStateOf(false) }
     val historyButton = remember { FocusRequester() }
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -406,26 +402,26 @@ internal fun TvLibrary(
                     Modifier.weight(1f),
                     style = MaterialTheme.typography.titleLarge,
                 )
-                OutlinedTextField(
+                TvSearchField(
                     value = draft,
                     onValueChange = { draft = it },
-                    singleLine = true,
-                    label = { Text(stringResource(R.string.tv_search)) },
-                    modifier = Modifier.widthIn(max = 232.dp).onTvTextFieldKeys(
-                        onEdit = { keyboard?.show() },
-                        onDown = { focusManager.moveFocus(FocusDirection.Down) },
-                    ),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = {
-                        keyboard?.hide()
-                        searchButton.requestFocus()
-                        submitSearch(draft)
-                    }),
+                    label = stringResource(R.string.tv_search),
+                    inputFocus = searchInputFocus,
+                    searchButtonFocus = searchButton,
+                    allowEntry = searchButtonFocused,
+                    onSubmit = { submitSearch(draft) },
                 )
-                TvButton(stringResource(R.string.tv_submit_search), {
-                    keyboard?.hide()
-                    submitSearch(draft)
-                }, Modifier.focusRequester(searchButton))
+                TvButton(
+                    stringResource(R.string.tv_submit_search),
+                    {
+                        keyboard?.hide()
+                        submitSearch(draft)
+                    },
+                    Modifier
+                        .focusRequester(searchButton)
+                        .onFocusChanged { searchButtonFocused = it.isFocused }
+                        .focusProperties { left = searchInputFocus },
+                )
                 TvButton(stringResource(R.string.tv_search_history), {
                     keyboard?.hide()
                     showSearchHistory = true
@@ -475,7 +471,7 @@ internal fun TvLibrary(
                 val spotlight = scenes.firstOrNull { it.id == highlightedScene } ?: scenes.firstOrNull()
                 if (spotlight != null) {
                     item(key = "spotlight", span = { GridItemSpan(maxLineSpan) }) {
-                        TvSceneSpotlight(profile, spotlight, spotlightHeight) {
+                        TvSceneSpotlight(profile, spotlight, spotlightHeight, upFocus = searchButton) {
                             selected = spotlight
                             startFromBeginning = false
                         }

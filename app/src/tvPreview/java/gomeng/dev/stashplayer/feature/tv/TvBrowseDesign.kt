@@ -3,6 +3,7 @@ package gomeng.dev.stashplayer.feature.tv
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -15,8 +16,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -25,9 +30,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
@@ -35,9 +43,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -194,6 +205,7 @@ internal fun TvSceneSpotlight(
     profile: StashServerProfile,
     scene: SceneCardModel,
     height: Dp,
+    upFocus: FocusRequester? = null,
     onDetails: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -243,8 +255,68 @@ internal fun TvSceneSpotlight(
                 overflow = TextOverflow.Ellipsis,
             )
             Row {
-                TvButton(stringResource(R.string.tv_details), onDetails)
+                TvButton(
+                    stringResource(R.string.tv_details),
+                    onDetails,
+                    modifier = if (upFocus != null) Modifier.focusProperties { up = upFocus } else Modifier,
+                )
             }
         }
+    }
+}
+
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+internal fun TvSearchField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    inputFocus: FocusRequester,
+    searchButtonFocus: FocusRequester,
+    allowEntry: Boolean,
+    onSubmit: () -> Unit,
+) {
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+    Box(
+        Modifier
+            .focusProperties {
+                enter = { direction ->
+                    if (direction == FocusDirection.Left && allowEntry) {
+                        FocusRequester.Default
+                    } else {
+                        searchButtonFocus
+                    }
+                }
+            }
+            .focusGroup(),
+    ) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = onValueChange,
+            singleLine = true,
+            label = { Text(label) },
+            modifier = Modifier
+                .widthIn(max = 232.dp)
+                .focusRequester(inputFocus)
+                .focusProperties { right = searchButtonFocus }
+                .onTvTextFieldKeys(
+                    onEdit = { keyboard?.show() },
+                    onUp = {
+                        keyboard?.hide()
+                        focusManager.moveFocus(FocusDirection.Up)
+                    },
+                    onDown = {
+                        keyboard?.hide()
+                        focusManager.moveFocus(FocusDirection.Down)
+                    },
+                ),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = {
+                keyboard?.hide()
+                searchButtonFocus.requestFocus()
+                onSubmit()
+            }),
+        )
     }
 }

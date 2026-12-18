@@ -14,17 +14,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -37,21 +33,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import gomeng.dev.stashplayer.R
@@ -130,8 +124,9 @@ private fun TvEntityCatalog(profile: StashServerProfile, section: TvSection, nav
     val client = remember(profile) { StashGraphQlClient(profile) }
     val grid = rememberLazyGridState()
     val keyboard = LocalSoftwareKeyboardController.current
-    val focusManager = LocalFocusManager.current
     val searchFocus = remember { FocusRequester() }
+    val searchInputFocus = remember { FocusRequester() }
+    var searchButtonFocused by remember { mutableStateOf(false) }
     // Keep every page a whole number of rows so the last row is never half filled.
     val configuration = LocalConfiguration.current
     val columns = remember(configuration.screenWidthDp) {
@@ -209,14 +204,23 @@ private fun TvEntityCatalog(profile: StashServerProfile, section: TvSection, nav
                 Modifier.weight(1f),
                 style = MaterialTheme.typography.titleLarge,
             )
-            OutlinedTextField(
-                value = draft, onValueChange = { draft = it }, singleLine = true,
-                label = { Text(stringResource(if (section == TvSection.Performers) R.string.tv_search_performers else R.string.tv_search_studios)) },
-                modifier = Modifier.widthIn(max = 232.dp).onTvTextFieldKeys({ keyboard?.show() }, onDown = { focusManager.moveFocus(FocusDirection.Down) }),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { searchFocus.requestFocus(); search(draft) }),
+            TvSearchField(
+                value = draft,
+                onValueChange = { draft = it },
+                label = stringResource(if (section == TvSection.Performers) R.string.tv_search_performers else R.string.tv_search_studios),
+                inputFocus = searchInputFocus,
+                searchButtonFocus = searchFocus,
+                allowEntry = searchButtonFocused,
+                onSubmit = { search(draft) },
             )
-            TvButton(stringResource(R.string.tv_submit_search), { search(draft) }, Modifier.focusRequester(searchFocus))
+            TvButton(
+                stringResource(R.string.tv_submit_search),
+                { search(draft) },
+                Modifier
+                    .focusRequester(searchFocus)
+                    .onFocusChanged { searchButtonFocused = it.isFocused }
+                    .focusProperties { left = searchInputFocus },
+            )
         }
         LazyVerticalGrid(
             columns = GridCells.Fixed(columns), state = grid, modifier = Modifier.fillMaxWidth().weight(1f),
