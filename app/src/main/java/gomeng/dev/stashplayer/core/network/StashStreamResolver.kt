@@ -136,6 +136,48 @@ class StashGraphQlClient(
         return parseServerLibrarySettingsResponse(execute(SERVER_LIBRARY_SETTINGS_QUERY))
     }
 
+    suspend fun findServerTaskSettings(): StashServerLibrarySettings {
+        return try {
+            parseServerLibrarySettingsResponse(execute(SERVER_TASK_SETTINGS_QUERY))
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (error: IllegalStateException) {
+            // Backward compatibility when an older Stash server rejects new fields in SERVER_TASK_SETTINGS_QUERY.
+            if (error.message?.startsWith("Stash GraphQL error") == true) {
+                findServerLibrarySettings()
+            } else {
+                throw error
+            }
+        }
+    }
+
+    suspend fun listSceneScrapers(): List<StashScraperInfo> {
+        return parseListScrapersResponse(execute(LIST_SCENE_SCRAPERS_QUERY))
+    }
+
+    suspend fun identifyMetadata(
+        defaults: StashIdentifyDefaults,
+        paths: List<String>? = null,
+        sceneIds: List<String>? = null,
+    ): String {
+        return parseMetadataIdentifyResponse(
+            execute(
+                METADATA_IDENTIFY_MUTATION,
+                buildMetadataIdentifyVariables(defaults = defaults, paths = paths, sceneIds = sceneIds),
+            ),
+        )
+    }
+
+    suspend fun stopJob(jobId: String): Boolean {
+        val trimmed = jobId.trim()
+        require(trimmed.isNotEmpty()) { "Job ID cannot be blank" }
+        return parseStopJobResponse(execute(STOP_JOB_MUTATION, mapOf("jobId" to trimmed)))
+    }
+
+    suspend fun stopAllJobs(): Boolean {
+        return parseStopAllJobsResponse(execute(STOP_ALL_JOBS_MUTATION))
+    }
+
     suspend fun setCreateGalleriesFromFolders(enabled: Boolean): StashServerLibrarySettings {
         return parseConfigureGeneralResponse(
             execute(
@@ -749,6 +791,80 @@ class StashGraphQlClient(
             }
         """
 
+        val SERVER_TASK_SETTINGS_QUERY = """
+            query ServerTaskSettings {
+              configuration {
+                general {
+                  createGalleriesFromFolders
+                  stashes { path }
+                  stashBoxes { name endpoint }
+                }
+                defaults {
+                  scan {
+                    rescan
+                    scanGenerateCovers
+                    scanGeneratePreviews
+                    scanGenerateImagePreviews
+                    scanGenerateSprites
+                    scanGeneratePhashes
+                    scanGenerateThumbnails
+                    scanGenerateImagePhashes
+                    scanGenerateClipPreviews
+                  }
+                  identify {
+                    sources {
+                      source {
+                        stash_box_index
+                        stash_box_endpoint
+                        scraper_id
+                      }
+                      options {
+                        fieldOptions {
+                          field
+                          strategy
+                          createMissing
+                        }
+                        setCoverImage
+                        setOrganized
+                        includeMalePerformers
+                        performerGenders
+                        skipMultipleMatches
+                        skipMultipleMatchTag
+                        skipSingleNamePerformers
+                        skipSingleNamePerformerTag
+                      }
+                    }
+                    options {
+                      fieldOptions {
+                        field
+                        strategy
+                        createMissing
+                      }
+                      setCoverImage
+                      setOrganized
+                      includeMalePerformers
+                      performerGenders
+                      skipMultipleMatches
+                      skipMultipleMatchTag
+                      skipSingleNamePerformers
+                      skipSingleNamePerformerTag
+                    }
+                  }
+                }
+                ui
+              }
+            }
+        """
+
+        val LIST_SCENE_SCRAPERS_QUERY = """
+            query ListSceneScrapers {
+              listScrapers(types: [SCENE]) {
+                id
+                name
+              }
+            }
+        """
+
         val CONFIGURE_GENERAL_MUTATION = """
             mutation ConfigureGeneral(${'$'}input: ConfigGeneralInput!) {
               configureGeneral(input: ${'$'}input) {
@@ -760,6 +876,24 @@ class StashGraphQlClient(
         val METADATA_SCAN_MUTATION = """
             mutation MetadataScan(${'$'}input: ScanMetadataInput!) {
               metadataScan(input: ${'$'}input)
+            }
+        """
+
+        val METADATA_IDENTIFY_MUTATION = """
+            mutation MetadataIdentify(${'$'}input: IdentifyMetadataInput!) {
+              metadataIdentify(input: ${'$'}input)
+            }
+        """
+
+        val STOP_JOB_MUTATION = """
+            mutation StopJob(${'$'}jobId: ID!) {
+              stopJob(job_id: ${'$'}jobId)
+            }
+        """
+
+        val STOP_ALL_JOBS_MUTATION = """
+            mutation StopAllJobs {
+              stopAllJobs
             }
         """
 
@@ -1147,6 +1281,73 @@ internal fun buildConfigureScanOptionsVariables(options: StashScanOptions): Map<
     "value" to buildMetadataScanVariables(options).getValue("input"),
 )
 
+internal fun buildMetadataIdentifyVariables(
+    defaults: StashIdentifyDefaults,
+    paths: List<String>? = null,
+    sceneIds: List<String>? = null,
+): Map<String, Any?> {
+    require(defaults.sources.isNotEmpty()) { "Identify requires at least one configured source" }
+    require(paths == null || (paths.isNotEmpty() && paths.all(::isValidStashScanPath))) {
+        "Selective identify requires non-empty valid paths"
+    }
+    require(sceneIds == null || (sceneIds.isNotEmpty() && sceneIds.all { it.isNotBlank() })) {
+        "Scene identify requires non-empty scene IDs"
+    }
+    val mappedSources = defaults.sources.map { entry ->
+        buildMap {
+            put("source", entry.source.toGraphQlSourceMap())
+            entry.options?.toGraphQlOptionsMap()?.let { put("options", it) }
+        }
+    }
+    return mapOf(
+        "input" to buildMap {
+            put("sources", mappedSources)
+            defaults.options?.toGraphQlOptionsMap()?.let { put("options", it) }
+            sceneIds?.map { it.trim() }?.distinct()?.let { put("sceneIDs", it) }
+            if (sceneIds == null) {
+                paths?.distinct()?.let { put("paths", it) }
+            }
+        },
+    )
+}
+
+private fun StashIdentifySourceRef.toGraphQlSourceMap(): Map<String, Any?> {
+    val endpoint = stashBoxEndpoint?.trim()?.takeIf { it.isNotEmpty() }
+    val scraper = scraperId?.trim()?.takeIf { it.isNotEmpty() }
+    return when {
+        endpoint != null -> mapOf("stash_box_endpoint" to endpoint)
+        stashBoxIndex != null -> mapOf("stash_box_index" to stashBoxIndex)
+        scraper != null -> mapOf("scraper_id" to scraper)
+        else -> error("Identify source is missing endpoint, index, and scraper ID")
+    }
+}
+
+private fun StashIdentifyOptions.toGraphQlOptionsMap(): Map<String, Any?>? = buildMap {
+    fieldOptions?.takeIf { it.isNotEmpty() }?.let { fields ->
+        put(
+            "fieldOptions",
+            fields.map { item ->
+                buildMap {
+                    put("field", item.field)
+                    put("strategy", item.strategy)
+                    item.createMissing?.let { put("createMissing", it) }
+                }
+            },
+        )
+    }
+    setCoverImage?.let { put("setCoverImage", it) }
+    setOrganized?.let { put("setOrganized", it) }
+    if (performerGenders != null) {
+        put("performerGenders", performerGenders)
+    } else if (includeMalePerformers != null) {
+        put("includeMalePerformers", includeMalePerformers)
+    }
+    skipMultipleMatches?.let { put("skipMultipleMatches", it) }
+    skipMultipleMatchTag?.trim()?.takeIf { it.isNotEmpty() }?.let { put("skipMultipleMatchTag", it) }
+    skipSingleNamePerformers?.let { put("skipSingleNamePerformers", it) }
+    skipSingleNamePerformerTag?.trim()?.takeIf { it.isNotEmpty() }?.let { put("skipSingleNamePerformerTag", it) }
+}.takeIf { it.isNotEmpty() }
+
 internal fun buildDirectoryVariables(path: String): Map<String, Any?> = mapOf("path" to path)
 
 internal fun buildStashTagMetadataGenerateVariables(sceneId: String): Map<String, Any?> = mapOf(
@@ -1524,9 +1725,19 @@ internal fun findGalleryDetailQueryForTesting(): String = StashGraphQlClient.FIN
 
 internal fun serverLibrarySettingsQueryForTesting(): String = StashGraphQlClient.SERVER_LIBRARY_SETTINGS_QUERY
 
+internal fun serverTaskSettingsQueryForTesting(): String = StashGraphQlClient.SERVER_TASK_SETTINGS_QUERY
+
+internal fun listSceneScrapersQueryForTesting(): String = StashGraphQlClient.LIST_SCENE_SCRAPERS_QUERY
+
 internal fun configureGeneralMutationForTesting(): String = StashGraphQlClient.CONFIGURE_GENERAL_MUTATION
 
 internal fun metadataScanMutationForTesting(): String = StashGraphQlClient.METADATA_SCAN_MUTATION
+
+internal fun metadataIdentifyMutationForTesting(): String = StashGraphQlClient.METADATA_IDENTIFY_MUTATION
+
+internal fun stopJobMutationForTesting(): String = StashGraphQlClient.STOP_JOB_MUTATION
+
+internal fun stopAllJobsMutationForTesting(): String = StashGraphQlClient.STOP_ALL_JOBS_MUTATION
 
 internal fun configureUiSettingMutationForTesting(): String = StashGraphQlClient.CONFIGURE_UI_SETTING_MUTATION
 

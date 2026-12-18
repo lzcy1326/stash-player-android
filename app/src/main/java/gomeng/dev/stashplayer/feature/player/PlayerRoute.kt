@@ -709,6 +709,7 @@ private fun RealPlayerRoute(
     var stashTagDialogState by remember(stream.sceneId) { mutableStateOf<StashTagDialogState>(StashTagDialogState.Hidden) }
     var stashTagRequestSerial by remember(stream.sceneId) { mutableIntStateOf(0) }
     var stashTagResourceGenerationInFlight by remember(stream.sceneId) { mutableStateOf(false) }
+    var identifySceneRunning by remember(stream.sceneId) { mutableStateOf(false) }
     val dismissStashTagDialog: () -> Unit = {
         stashTagRequestSerial += 1
         stashTagDialogState = StashTagDialogState.Hidden
@@ -829,6 +830,59 @@ private fun RealPlayerRoute(
                 }
             } finally {
                 stashTagResourceGenerationInFlight = false
+            }
+        }
+    }
+    val identifyCurrentScene: () -> Unit = identify@{
+        if (identifySceneRunning) return@identify
+        markPlayerInteraction()
+        controlsVisible = true
+        identifySceneRunning = true
+        scope.launch {
+            try {
+                val settings = client.findServerTaskSettings()
+                val defaults = settings.identifyDefaults
+                if (defaults == null || defaults.sources.isEmpty()) {
+                    hudText = stashString(R.string.settings_tasks_identify_no_defaults)
+                    return@launch
+                }
+                val jobId = client.identifyMetadata(defaults = defaults, sceneIds = listOf(sceneId))
+                hudText = stashString(R.string.player_identify_started)
+                var completed = false
+                for (attempt in 0 until 30) {
+                    delay(2_000L)
+                    when (client.findJobStatus(jobId)) {
+                        StashJobStatus.Finished, StashJobStatus.Missing -> {
+                            onRefreshStream()
+                            hudText = stashString(R.string.player_identify_finished)
+                            completed = true
+                            break
+                        }
+                        StashJobStatus.Failed -> {
+                            hudText = stashString(R.string.player_identify_failed)
+                            completed = true
+                            break
+                        }
+                        StashJobStatus.Cancelled -> {
+                            hudText = stashString(R.string.player_identify_cancelled)
+                            completed = true
+                            break
+                        }
+                        StashJobStatus.Ready, StashJobStatus.Running, StashJobStatus.Stopping -> Unit
+                    }
+                }
+                if (!completed) {
+                    hudText = stashString(R.string.player_identify_running_background)
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (throwable: Throwable) {
+                StashDebugLogBuffer.record("Player", "Scene identify failed", throwable)
+                hudText = redactStashCredentialText(
+                    throwable.message ?: stashString(R.string.player_identify_failed),
+                )
+            } finally {
+                identifySceneRunning = false
             }
         }
     }
@@ -1789,16 +1843,21 @@ private fun RealPlayerRoute(
         oCounterUpdating = oCounterUpdating,
         ratingMessage = ratingState.message,
     ).map { item ->
-        if (item.action == gomeng.dev.stashplayer.core.player.PlayerExpandedStashAction.StashTag) {
-            PlayerWatchPageController.buildPlayerStashTagActionRowItem(
-                enabled = PlayerWatchPageController.isStashTagActionEnabled(
-                    predictionRunning = stashTagPredictionRunning,
-                    resourceGenerationRunning = stashTagResourceGenerationRunning,
-                ),
-                loading = stashTagPredictionRunning || stashTagResourceGenerationRunning,
-            )
-        } else {
-            item
+        when (item.action) {
+            gomeng.dev.stashplayer.core.player.PlayerExpandedStashAction.StashTag ->
+                PlayerWatchPageController.buildPlayerStashTagActionRowItem(
+                    enabled = PlayerWatchPageController.isStashTagActionEnabled(
+                        predictionRunning = stashTagPredictionRunning,
+                        resourceGenerationRunning = stashTagResourceGenerationRunning,
+                    ),
+                    loading = stashTagPredictionRunning || stashTagResourceGenerationRunning,
+                )
+            gomeng.dev.stashplayer.core.player.PlayerExpandedStashAction.Identify ->
+                PlayerWatchPageController.buildPlayerIdentifyActionRowItem(
+                    enabled = !identifySceneRunning,
+                    loading = identifySceneRunning,
+                )
+            else -> item
         }
     }
     val watchPageDebugEntry = PlayerWatchPageController.buildSceneWatchPageDebugEntry(enabled = true)
@@ -2294,6 +2353,7 @@ private fun RealPlayerRoute(
             onAddCurrentSceneToQueue = addCurrentSceneToQueue,
             onIncrementOCounter = incrementOCounter,
             onOpenStashTag = openStashTag,
+            onIdentifyScene = identifyCurrentScene,
             onToggleFavorite = toggleFavorite,
             onToggleWatchLater = toggleWatchLater,
             onPlaySimilarScene = playSimilarScene,

@@ -88,6 +88,7 @@ enum class PlayerExpandedStashAction {
     WatchLater,
     Queue,
     StashTag,
+    Identify,
     OCounter,
     MoreDetails,
 }

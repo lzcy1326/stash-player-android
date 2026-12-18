@@ -23,6 +23,7 @@ import com.squareup.moshi.Types
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import gomeng.dev.stashplayer.R
 import gomeng.dev.stashplayer.core.ui.i18n.stashString
+import java.net.URI
 import java.net.URLDecoder
 import java.net.URLEncoder
 import java.util.Locale
@@ -90,10 +91,56 @@ data class StashSceneCardPage(
     val totalCount: Int,
 )
 
+data class StashBoxConfig(
+    val name: String,
+    val endpoint: String,
+)
+
+data class StashScraperInfo(
+    val id: String,
+    val name: String,
+)
+
+data class StashIdentifyFieldOption(
+    val field: String,
+    val strategy: String,
+    val createMissing: Boolean? = null,
+)
+
+data class StashIdentifyOptions(
+    val fieldOptions: List<StashIdentifyFieldOption>? = null,
+    val setCoverImage: Boolean? = null,
+    val setOrganized: Boolean? = null,
+    val includeMalePerformers: Boolean? = null,
+    val performerGenders: List<String>? = null,
+    val skipMultipleMatches: Boolean? = null,
+    val skipMultipleMatchTag: String? = null,
+    val skipSingleNamePerformers: Boolean? = null,
+    val skipSingleNamePerformerTag: String? = null,
+)
+
+data class StashIdentifySourceRef(
+    val stashBoxIndex: Int? = null,
+    val stashBoxEndpoint: String? = null,
+    val scraperId: String? = null,
+)
+
+data class StashIdentifySource(
+    val source: StashIdentifySourceRef,
+    val options: StashIdentifyOptions? = null,
+)
+
+data class StashIdentifyDefaults(
+    val sources: List<StashIdentifySource> = emptyList(),
+    val options: StashIdentifyOptions? = null,
+)
+
 data class StashServerLibrarySettings(
     val createGalleriesFromFolders: Boolean,
     val libraryPaths: List<String> = emptyList(),
     val scanOptions: StashScanOptions = StashScanOptions(),
+    val stashBoxes: List<StashBoxConfig> = emptyList(),
+    val identifyDefaults: StashIdentifyDefaults? = null,
 )
 
 enum class StashJobStatus {
@@ -252,6 +299,63 @@ fun parseMetadataGenerateResponse(json: String): String {
         ?: error("Stash metadataGenerate returned no job ID")
 }
 
+fun parseMetadataIdentifyResponse(json: String): String {
+    val envelope = parseJson<MetadataIdentifyEnvelope>(json)
+    envelope.throwIfErrors()
+    return envelope.data?.metadataIdentify?.trim()?.takeIf { it.isNotBlank() }
+        ?: error("Stash metadataIdentify returned no job ID")
+}
+
+fun parseStopJobResponse(json: String): Boolean {
+    val envelope = parseJson<StopJobEnvelope>(json)
+    envelope.throwIfErrors()
+    return envelope.data?.stopJob == true
+}
+
+fun parseStopAllJobsResponse(json: String): Boolean {
+    val envelope = parseJson<StopAllJobsEnvelope>(json)
+    envelope.throwIfErrors()
+    return envelope.data?.stopAllJobs == true
+}
+
+fun parseListScrapersResponse(json: String): List<StashScraperInfo> {
+    val envelope = parseJson<ListScrapersEnvelope>(json)
+    envelope.throwIfErrors()
+    return envelope.data?.listScrapers.orEmpty().mapNotNull { scraper ->
+        val id = scraper.id?.trim()?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+        val name = scraper.name?.trim()?.takeIf { it.isNotBlank() } ?: id
+        StashScraperInfo(id = id, name = name)
+    }
+}
+
+fun resolveIdentifySourceDisplayName(
+    source: StashIdentifySourceRef,
+    stashBoxes: List<StashBoxConfig>,
+    scrapers: List<StashScraperInfo>,
+    builtinAutoTagLabel: String,
+): String {
+    val endpoint = source.stashBoxEndpoint?.trim()?.takeIf { it.isNotBlank() }
+    if (endpoint != null) {
+        val matched = stashBoxes.firstOrNull { box ->
+            box.endpoint.trim().equals(endpoint, ignoreCase = true)
+        }?.name?.trim()?.takeIf { it.isNotEmpty() }
+        if (matched != null) return matched
+        val host = runCatching { URI.create(endpoint).host?.trim()?.takeIf { it.isNotEmpty() } }.getOrNull()
+        return host ?: "Stash-Box"
+    }
+    val boxIndex = source.stashBoxIndex
+    if (boxIndex != null) {
+        return stashBoxes.getOrNull(boxIndex)?.name?.trim()?.takeIf { it.isNotEmpty() }
+            ?: "Stash-Box #${boxIndex + 1}"
+    }
+    val scraperId = source.scraperId?.trim()?.takeIf { it.isNotBlank() }
+    if (scraperId == "builtin_autotag") return builtinAutoTagLabel
+    if (scraperId != null) {
+        return scrapers.firstOrNull { it.id == scraperId }?.name?.trim()?.takeIf { it.isNotEmpty() } ?: scraperId
+    }
+    return "Stash"
+}
+
 fun parseFindJobResponse(json: String): StashJobStatus {
     val envelope = parseJson<FindJobEnvelope>(json)
     envelope.throwIfErrors()
@@ -382,6 +486,8 @@ private data class ApiConfiguration(
             createGalleriesFromFolders = general?.createGalleriesFromFolders == true,
             libraryPaths = general?.stashes.orEmpty().mapNotNull { it.path?.takeIf(String::isNotEmpty) },
             scanOptions = ui.scanOptionsOrNull(defaultOptions) ?: defaultOptions,
+            stashBoxes = general?.stashBoxes.orEmpty().mapNotNull { it.toDomainOrNull() },
+            identifyDefaults = defaults?.identify?.toDomain(),
         )
     }
 }
@@ -426,6 +532,39 @@ private data class MetadataGenerateEnvelope(
 
 private data class MetadataGenerateData(val metadataGenerate: String? = null)
 
+private data class MetadataIdentifyEnvelope(
+    val data: MetadataIdentifyData? = null,
+    override val errors: List<GraphQlError>? = null,
+) : GraphQlEnvelope
+
+private data class MetadataIdentifyData(val metadataIdentify: String? = null)
+
+private data class StopJobEnvelope(
+    val data: StopJobData? = null,
+    override val errors: List<GraphQlError>? = null,
+) : GraphQlEnvelope
+
+private data class StopJobData(val stopJob: Boolean? = null)
+
+private data class StopAllJobsEnvelope(
+    val data: StopAllJobsData? = null,
+    override val errors: List<GraphQlError>? = null,
+) : GraphQlEnvelope
+
+private data class StopAllJobsData(val stopAllJobs: Boolean? = null)
+
+private data class ListScrapersEnvelope(
+    val data: ListScrapersData? = null,
+    override val errors: List<GraphQlError>? = null,
+) : GraphQlEnvelope
+
+private data class ListScrapersData(val listScrapers: List<ApiScraper>? = null)
+
+private data class ApiScraper(
+    val id: String? = null,
+    val name: String? = null,
+)
+
 private data class FindJobEnvelope(
     val data: FindJobData? = null,
     override val errors: List<GraphQlError>? = null,
@@ -463,14 +602,109 @@ private data class ApiJob(
 private data class ApiConfigGeneral(
     val createGalleriesFromFolders: Boolean? = null,
     val stashes: List<ApiStashConfig>? = null,
+    val stashBoxes: List<ApiStashBoxConfig>? = null,
 ) {
     fun toServerLibrarySettings(): StashServerLibrarySettings = StashServerLibrarySettings(
         createGalleriesFromFolders = createGalleriesFromFolders == true,
     )
 }
 
+private data class ApiStashBoxConfig(
+    val name: String? = null,
+    val endpoint: String? = null,
+) {
+    fun toDomainOrNull(): StashBoxConfig? {
+        val normalizedEndpoint = endpoint?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val normalizedName = name?.trim()?.takeIf { it.isNotEmpty() } ?: normalizedEndpoint
+        return StashBoxConfig(name = normalizedName, endpoint = normalizedEndpoint)
+    }
+}
+
 private data class ApiStashConfig(val path: String? = null)
-private data class ApiConfigDefaults(val scan: ApiScanOptions? = null)
+private data class ApiConfigDefaults(
+    val scan: ApiScanOptions? = null,
+    val identify: ApiIdentifyDefaults? = null,
+)
+
+private data class ApiIdentifyDefaults(
+    val sources: List<ApiIdentifySource>? = null,
+    val options: ApiIdentifyOptions? = null,
+) {
+    fun toDomain(): StashIdentifyDefaults = StashIdentifyDefaults(
+        sources = sources.orEmpty().mapNotNull { it.toDomainOrNull() },
+        options = options?.toDomain(),
+    )
+}
+
+private data class ApiIdentifySource(
+    val source: ApiIdentifySourceRef? = null,
+    val options: ApiIdentifyOptions? = null,
+) {
+    fun toDomainOrNull(): StashIdentifySource? {
+        val ref = source?.toDomainOrNull() ?: return null
+        return StashIdentifySource(
+            source = ref,
+            options = options?.toDomain(),
+        )
+    }
+}
+
+private data class ApiIdentifySourceRef(
+    @Json(name = "stash_box_index") val stashBoxIndex: Int? = null,
+    @Json(name = "stash_box_endpoint") val stashBoxEndpoint: String? = null,
+    @Json(name = "scraper_id") val scraperId: String? = null,
+) {
+    fun toDomainOrNull(): StashIdentifySourceRef? {
+        val endpoint = stashBoxEndpoint?.trim()?.takeIf { it.isNotEmpty() }
+        val scraper = scraperId?.trim()?.takeIf { it.isNotEmpty() }
+        if (endpoint == null && stashBoxIndex == null && scraper == null) return null
+        return StashIdentifySourceRef(
+            stashBoxIndex = stashBoxIndex,
+            stashBoxEndpoint = endpoint,
+            scraperId = scraper,
+        )
+    }
+}
+
+private data class ApiIdentifyOptions(
+    val fieldOptions: List<ApiIdentifyFieldOption>? = null,
+    val setCoverImage: Boolean? = null,
+    val setOrganized: Boolean? = null,
+    val includeMalePerformers: Boolean? = null,
+    val performerGenders: List<String>? = null,
+    val skipMultipleMatches: Boolean? = null,
+    val skipMultipleMatchTag: String? = null,
+    val skipSingleNamePerformers: Boolean? = null,
+    val skipSingleNamePerformerTag: String? = null,
+) {
+    fun toDomain(): StashIdentifyOptions = StashIdentifyOptions(
+        fieldOptions = fieldOptions?.mapNotNull { it.toDomainOrNull() },
+        setCoverImage = setCoverImage,
+        setOrganized = setOrganized,
+        includeMalePerformers = includeMalePerformers,
+        performerGenders = performerGenders?.mapNotNull { it.trim().takeIf(String::isNotEmpty) },
+        skipMultipleMatches = skipMultipleMatches,
+        skipMultipleMatchTag = skipMultipleMatchTag?.trim()?.takeIf { it.isNotEmpty() },
+        skipSingleNamePerformers = skipSingleNamePerformers,
+        skipSingleNamePerformerTag = skipSingleNamePerformerTag?.trim()?.takeIf { it.isNotEmpty() },
+    )
+}
+
+private data class ApiIdentifyFieldOption(
+    val field: String? = null,
+    val strategy: String? = null,
+    val createMissing: Boolean? = null,
+) {
+    fun toDomainOrNull(): StashIdentifyFieldOption? {
+        val normalizedField = field?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val normalizedStrategy = strategy?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        return StashIdentifyFieldOption(
+            field = normalizedField,
+            strategy = normalizedStrategy,
+            createMissing = createMissing,
+        )
+    }
+}
 private data class ApiScanOptions(
     val scanGenerateCovers: Boolean? = null,
     val scanGeneratePreviews: Boolean? = null,

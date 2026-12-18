@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
+import androidx.compose.material.icons.outlined.AutoFixHigh
 import androidx.compose.material.icons.outlined.Bookmarks
 import androidx.compose.material.icons.outlined.Favorite
 import androidx.compose.material.icons.outlined.FavoriteBorder
@@ -481,6 +482,7 @@ private fun PlayerExpandedStashActionRow(
                         PlayerExpandedStashAction.WatchLater -> onToggleWatchLater
                         PlayerExpandedStashAction.Queue -> onAddCurrentSceneToQueue
                         PlayerExpandedStashAction.StashTag -> ({})
+                        PlayerExpandedStashAction.Identify -> ({})
                         PlayerExpandedStashAction.OCounter -> ({})
                         PlayerExpandedStashAction.MoreDetails -> onOpenDetails
                         PlayerExpandedStashAction.Rating -> ({})
@@ -501,7 +503,8 @@ private fun PlayerExpandedStashActionChip(
         PlayerExpandedStashAction.Queue -> StashColors.QueueAction
         PlayerExpandedStashAction.Favorite -> StashColors.FavoriteAction
         PlayerExpandedStashAction.WatchLater -> StashColors.WatchLaterAction
-        PlayerExpandedStashAction.StashTag -> StashColors.Primary
+        PlayerExpandedStashAction.StashTag,
+        PlayerExpandedStashAction.Identify -> StashColors.Primary
         PlayerExpandedStashAction.OCounter -> StashColors.Warning
         PlayerExpandedStashAction.MoreDetails -> StashColors.TextPrimary
         PlayerExpandedStashAction.Rating -> StashColors.Warning
@@ -544,6 +547,7 @@ private fun PlayerExpandedStashActionChip(
                 }
                 PlayerExpandedStashAction.WatchLater -> Icons.Outlined.Bookmarks
                 PlayerExpandedStashAction.StashTag -> Icons.Outlined.LocalOffer
+                PlayerExpandedStashAction.Identify -> Icons.Outlined.AutoFixHigh
                 PlayerExpandedStashAction.OCounter -> Icons.Outlined.Star
                 PlayerExpandedStashAction.MoreDetails -> Icons.Outlined.MoreHoriz
                 PlayerExpandedStashAction.Rating -> Icons.Outlined.Star

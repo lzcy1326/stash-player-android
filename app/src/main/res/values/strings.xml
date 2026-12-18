@@ -1311,5 +1311,37 @@
     <string name="player_intro_skip_save_failed">저장하지 못했습니다. 다시 시도하세요.</string>
     <string name="player_speed_normal">원본</string>
     <string name="player_speed_normal_option">1.0x (원본)</string>
+    <string name="settings_category_tasks_title">작업</string>
+    <string name="settings_category_tasks_description">스캔 및 식별</string>
+    <string name="settings_tasks_scan_title">스캔</string>
+    <string name="settings_tasks_scan_all_button">전체 스캔</string>
+    <string name="settings_tasks_scan_paths_button">폴더 선택 스캔</string>
+    <string name="settings_tasks_identify_title">식별</string>
+    <string name="settings_tasks_identify_all_button">전체 식별</string>
+    <string name="settings_tasks_identify_paths_button">폴더 선택 식별</string>
+    <string name="settings_tasks_identify_confirm_title">전체 식별을 시작할까요?</string>
+    <string name="settings_tasks_identify_confirm_message">Stash 기본 식별 설정으로 전체 영상을 처리합니다.</string>
+    <string name="settings_tasks_identify_confirm_button">식별 시작</string>
+    <string name="settings_tasks_identify_no_defaults">먼저 Stash 웹에서 기본 식별 설정을 저장하세요</string>
+    <string name="settings_tasks_identify_started">식별 작업이 대기열에 추가되었습니다</string>
+    <string name="settings_tasks_identify_failed">식별을 시작할 수 없습니다</string>
+    <string name="settings_tasks_scan_started">스캔 작업이 대기열에 추가되었습니다</string>
+    <string name="settings_tasks_selective_identify_title">식별할 폴더 선택</string>
+    <string name="settings_tasks_favorites_title">즐겨찾기 폴더</string>
+    <string name="settings_tasks_favorite_scan">스캔</string>
+    <string name="settings_tasks_favorite_identify">식별</string>
+    <string name="settings_tasks_job_stop_button">중지</string>
+    <string name="settings_tasks_job_stop_all_button">모두 중지</string>
+    <string name="settings_tasks_job_stop_all_confirm_title">모든 작업을 중지할까요?</string>
+    <string name="settings_tasks_job_stopped">작업 중지를 요청했습니다</string>
+    <string name="settings_tasks_job_stop_failed">작업을 중지할 수 없습니다</string>
+    <string name="settings_tasks_builtin_autotag">내장 자동 태그</string>
+    <string name="player_identify_action_label">식별</string>
+    <string name="player_identify_action_content_description">이 영상 식별</string>
+    <string name="player_identify_started">식별을 시작했습니다</string>
+    <string name="player_identify_finished">식별이 완료되었습니다</string>
+    <string name="player_identify_failed">식별에 실패했습니다</string>
+    <string name="player_identify_cancelled">식별이 취소되었습니다</string>
+    <string name="player_identify_running_background">식별이 백그라운드에서 실행 중입니다</string>
 </resources>
 

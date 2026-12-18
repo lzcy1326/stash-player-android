@@ -283,6 +283,10 @@ object PlayerWatchPageController {
                 enabled = true,
                 loading = false,
             ),
+            buildPlayerIdentifyActionRowItem(
+                enabled = true,
+                loading = false,
+            ),
             oCounter?.let { count ->
                 buildPlayerOCounterActionRowItem(
                     oCounter = count,
@@ -299,6 +303,21 @@ object PlayerWatchPageController {
         action = PlayerExpandedStashAction.StashTag,
         label = stashString(R.string.player_stash_tag_action_label),
         contentDescription = stashString(R.string.player_stash_tag_action_content_description),
+        visualState = when {
+            loading -> PlayerExpandedStashActionVisualState.Loading
+            enabled -> PlayerExpandedStashActionVisualState.Inactive
+            else -> PlayerExpandedStashActionVisualState.Disabled
+        },
+        enabled = enabled && !loading,
+    )
+
+    fun buildPlayerIdentifyActionRowItem(
+        enabled: Boolean,
+        loading: Boolean,
+    ): PlayerExpandedStashActionRowItem = PlayerExpandedStashActionRowItem(
+        action = PlayerExpandedStashAction.Identify,
+        label = stashString(R.string.player_identify_action_label),
+        contentDescription = stashString(R.string.player_identify_action_content_description),
         visualState = when {
             loading -> PlayerExpandedStashActionVisualState.Loading
             enabled -> PlayerExpandedStashActionVisualState.Inactive

@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
+import androidx.compose.material.icons.outlined.AutoFixHigh
 import androidx.compose.material.icons.outlined.Bookmarks
 import androidx.compose.material.icons.outlined.Favorite
 import androidx.compose.material.icons.outlined.FavoriteBorder
@@ -112,6 +113,7 @@ fun PlayerWatchPageContent(
     onAddCurrentSceneToQueue: () -> Unit,
     onIncrementOCounter: () -> Unit,
     onOpenStashTag: () -> Unit,
+    onIdentifyScene: () -> Unit = {},
     onToggleFavorite: () -> Unit,
     onToggleWatchLater: () -> Unit,
     onPlaySimilarScene: (String) -> Unit,
@@ -176,6 +178,7 @@ fun PlayerWatchPageContent(
                             onAddCurrentSceneToQueue = onAddCurrentSceneToQueue,
                             onIncrementOCounter = onIncrementOCounter,
                             onOpenStashTag = onOpenStashTag,
+                            onIdentifyScene = onIdentifyScene,
                             onToggleFavorite = onToggleFavorite,
                             onToggleWatchLater = onToggleWatchLater,
                             onOpenDetails = { detailsDialogOpen = true },
@@ -346,6 +349,7 @@ private fun PlayerWatchPageActionRow(
     onAddCurrentSceneToQueue: () -> Unit,
     onIncrementOCounter: () -> Unit,
     onOpenStashTag: () -> Unit,
+    onIdentifyScene: () -> Unit,
     onToggleFavorite: () -> Unit,
     onToggleWatchLater: () -> Unit,
     onOpenDetails: () -> Unit,
@@ -365,6 +369,7 @@ private fun PlayerWatchPageActionRow(
                     PlayerExpandedStashAction.WatchLater -> onToggleWatchLater
                     PlayerExpandedStashAction.Queue -> onAddCurrentSceneToQueue
                     PlayerExpandedStashAction.StashTag -> onOpenStashTag
+                    PlayerExpandedStashAction.Identify -> onIdentifyScene
                     PlayerExpandedStashAction.OCounter -> onIncrementOCounter
                     PlayerExpandedStashAction.MoreDetails -> onOpenDetails
                     PlayerExpandedStashAction.Rating -> ({})
@@ -383,7 +388,8 @@ private fun PlayerWatchPageActionChip(
         PlayerExpandedStashAction.Queue -> StashColors.QueueAction
         PlayerExpandedStashAction.Favorite -> StashColors.FavoriteAction
         PlayerExpandedStashAction.WatchLater -> StashColors.WatchLaterAction
-        PlayerExpandedStashAction.StashTag -> StashColors.Primary
+        PlayerExpandedStashAction.StashTag,
+        PlayerExpandedStashAction.Identify -> StashColors.Primary
         PlayerExpandedStashAction.OCounter -> StashColors.Warning
         PlayerExpandedStashAction.MoreDetails -> StashColors.TextSecondary
         PlayerExpandedStashAction.Rating -> StashColors.Warning
@@ -396,7 +402,8 @@ private fun PlayerWatchPageActionChip(
         PlayerExpandedStashActionVisualState.Error -> StashColors.Error.copy(alpha = 0.18f)
         PlayerExpandedStashActionVisualState.Inactive -> when (item.action) {
             PlayerExpandedStashAction.MoreDetails -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.74f)
-            PlayerExpandedStashAction.StashTag -> StashColors.Primary.copy(alpha = 0.14f)
+            PlayerExpandedStashAction.StashTag,
+            PlayerExpandedStashAction.Identify -> StashColors.Primary.copy(alpha = 0.14f)
             PlayerExpandedStashAction.OCounter -> StashColors.Warning.copy(alpha = 0.16f)
             else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.82f)
         }
@@ -454,6 +461,7 @@ private fun PlayerExpandedStashAction.watchPageIcon(
     }
     PlayerExpandedStashAction.WatchLater -> Icons.Outlined.Bookmarks
     PlayerExpandedStashAction.StashTag -> Icons.Outlined.LocalOffer
+    PlayerExpandedStashAction.Identify -> Icons.Outlined.AutoFixHigh
     PlayerExpandedStashAction.OCounter -> Icons.Outlined.Whatshot
     PlayerExpandedStashAction.MoreDetails -> Icons.Outlined.Info
     PlayerExpandedStashAction.Rating -> Icons.Outlined.Star
