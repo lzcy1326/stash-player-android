@@ -1,18 +1,18 @@
 {
   "phone": {
-    "versionName": "1.15.0-lzcy1.7.2",
-    "versionCode": 65010702,
-    "apkUrl": "https://github.com/lzcy1326/stash-player-android/releases/download/phone-v1.15.0-lzcy1.7.2/StashPlayer-Mobile-1.15.0-lzcy1.7.2.apk",
-    "releaseUrl": "https://github.com/lzcy1326/stash-player-android/releases/tag/phone-v1.15.0-lzcy1.7.2",
-    "sha256": "74b0908fde47bff27fac649e7b3355a46e8116b550538c7e44b6107eca8f1f2c",
-    "notes": "新增任务中心与单部影片刮削（复用 Stash 配置），重构探索页并统一一级页头布局，优先硬解卡片预览视频并复用静音播放器，修复全屏返回与续播提示位置，电视扫码配对新增「仅本次生效」。"
+    "versionName": "1.15.1-lzcy1.7.2",
+    "versionCode": 66010702,
+    "apkUrl": "https://github.com/lzcy1326/stash-player-android/releases/download/phone-v1.15.1-lzcy1.7.2/StashPlayer-Mobile-1.15.1-lzcy1.7.2.apk",
+    "releaseUrl": "https://github.com/lzcy1326/stash-player-android/releases/tag/phone-v1.15.1-lzcy1.7.2",
+    "sha256": "a970e6e05e2d9f0ad8bcc50fa1ab83a36839ca4de22d422d2868fb1da62fd41b",
+    "notes": "同步上游 v1.15.1：升级 Media3 至 1.8.1，修复长关键帧间隔 MPEG-TS 视频跳转后画面停住、声音继续的问题；拖动进度条改为仅更新预览、松手后一次性精确跳转，并完善手势取消与退后台状态清理。"
   },
   "tv": {
-    "versionName": "1.15.0-lzcy1.7.3",
-    "versionCode": 65010703,
-    "apkUrl": "https://github.com/lzcy1326/stash-player-android/releases/download/tv-v1.15.0-lzcy1.7.3/StashPlayer-TV-1.15.0-lzcy1.7.3.apk",
-    "releaseUrl": "https://github.com/lzcy1326/stash-player-android/releases/tag/tv-v1.15.0-lzcy1.7.3",
-    "sha256": "f06c03e4efcb260015026d38b853388513462878ab0801fd55a5e91274951c2e",
-    "notes": "卡片预览改为优先硬解视频并复用静音播放器，支持扫码「仅本次生效」临时配对（自动清空旧配置，退出重进失效），优化遥控器搜索输入框焦点权重。"
+    "versionName": "1.15.1-lzcy1.7.3",
+    "versionCode": 66010703,
+    "apkUrl": "https://github.com/lzcy1326/stash-player-android/releases/download/tv-v1.15.1-lzcy1.7.3/StashPlayer-TV-1.15.1-lzcy1.7.3.apk",
+    "releaseUrl": "https://github.com/lzcy1326/stash-player-android/releases/tag/tv-v1.15.1-lzcy1.7.3",
+    "sha256": "d6a90090af65d992fc91448b77eee97278109d9ff7eebcdaebfc6df0b289015e",
+    "notes": "同步上游 v1.15.1 播放器内核修复（Media3 1.8.1、MPEG-TS 跳转寻关键帧与首帧渲染恢复门控），并适配遥控器连续短按快进与长按拖动的播放意图判定。"
   }
 }
