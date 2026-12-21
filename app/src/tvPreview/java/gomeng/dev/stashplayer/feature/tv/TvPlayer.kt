@@ -270,7 +270,7 @@ internal fun TvPlayer(
 
     fun togglePlayback() {
         lastControlInteractionAt = SystemClock.uptimeMillis()
-        if (player.playWhenReady) {
+        if (controller.playbackRequested) {
             previewTarget = null
             hidePreviewJob?.cancel()
             controller.pause()
@@ -284,7 +284,7 @@ internal fun TvPlayer(
         if (!ready) return
         val base = previewTarget ?: player.currentPosition.coerceAtLeast(0L)
         val target = if (duration > 0L) (base + deltaMs).coerceIn(0L, duration) else (base + deltaMs).coerceAtLeast(0L)
-        controller.seekTo(target, resumePlayback = player.playWhenReady)
+        controller.seekTo(target, resumePlayback = controller.playbackRequested)
         previewTarget = target
         hidePreviewJob?.cancel()
         hidePreviewJob = scope.launch {
@@ -298,7 +298,7 @@ internal fun TvPlayer(
         if (sources.size < 2) return
         val index = sources.indexOfFirst { it.uri == (candidate?.uri ?: media.uri) }
         val next = sources[(index + 1) % sources.size]
-        prepare(media, next, player.currentPosition.coerceAtLeast(0L), autoplay = playbackError != null || playRequested)
+        prepare(media, next, player.currentPosition.coerceAtLeast(0L), autoplay = playbackError != null || controller.playbackRequested)
     }
 
     fun selectPlaybackSpeed(speed: Float) {
@@ -549,9 +549,9 @@ internal fun TvPlayer(
                                 if (heldDirection != direction || !ready || duration <= 0L) return@launch
                                 // Both directions scrub with the timeline and sprite preview; the
                                 // rate keeps growing with the hold time (see tvScrubStepMs).
-                                scrubResume = player.playWhenReady
+                                scrubResume = controller.playbackRequested
                                 previewTarget = previewTarget ?: player.currentPosition.coerceAtLeast(0L)
-                                controller.holdPlaybackForSeekPreview()
+                                controller.pause()
                                 scrubbing = true
                                 while (heldDirection == direction && scrubbing) {
                                     previewTarget = nextTvScrubTarget(

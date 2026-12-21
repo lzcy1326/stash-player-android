@@ -4,6 +4,16 @@ All notable changes to Stash Android Player are documented here.
 
 When bumping `versionName`, add a new section for the release version and summarize the changes since the previous version. Use the matching section for the GitHub Release notes.
 
+## 手机端 [1.15.1-lzcy1.7.2] - 2026-12-21
+
+- **同步上游 v1.15.1 播放器修复**：升级 Media3 至 `1.8.1`，为关键帧间隔较长的 MPEG-TS 视频在跳转时前移读取并等待首帧渲染后再恢复播放，修复跳转后画面停住、声音继续播放的问题。
+- **优化拖动进度条策略**：拖动时暂停播放并仅更新缩略图与进度预览，松手后再一次性精确跳转；双击快进/快退 10 秒保持不变，并完善手势取消与退后台时的预览状态清理。
+
+## 电视端 [1.15.1-lzcy1.7.3] - 2026-12-21
+
+- **同步上游 v1.15.1 播放器内核修复**：共享升级 Media3 至 `1.8.1`、MPEG-TS 长关键帧跳转修复与首帧渲染恢复门控，改善跳转后有声无画问题。
+- **适配电视端遥控器快进与长按拖动**：对齐新版 `StashPlayerController` 的播放意图状态（`playbackRequested`），修复连续短按左右键跳转或长按拖动切换时可能误判暂停状态的问题。
+
 ## 手机端 [1.15.0-lzcy1.7.2] - 2026-12-19
 
 - **新增任务中心与单部影片刮削**：设置页新增独立「任务中心」，支持直接触发 Stash 扫描与刮削并查看实时进度，影片详情页支持单部刮削；复用 Stash 服务端默认扫描/刮削配置，并在扫描卡片展示当前生效选项。
@@ -204,6 +214,13 @@ When bumping `versionName`, add a new section for the release version and summar
 - 한국어: 아직 없습니다.
 - 简体中文：暂无。
 - 繁體中文：暫無。
+
+## [1.15.1] - 2026-12-21
+
+- English: Fixed video freezing while audio continued after a seek in MPEG-TS videos with widely spaced keyframes. Dragging now updates the preview and seeks once on release. Double-tap still moves by 10 seconds.
+- 한국어: 키프레임 간격이 긴 MPEG-TS 영상에서 탐색 후 소리만 나오고 화면이 멈추던 문제를 수정했습니다. 드래그 중에는 미리보기만 갱신하고 손을 떼면 선택한 위치로 한 번 이동합니다. 두 번 탭하면 기존처럼 10초씩 이동합니다.
+- 简体中文：修复了关键帧间隔较长的 MPEG-TS 视频在跳转后画面停住、声音继续播放的问题。拖动时仅更新预览，松手后再跳转到所选位置。双击仍可前进或后退 10 秒。
+- 繁體中文：修正關鍵影格間隔較長的 MPEG-TS 影片在跳轉後畫面停住、聲音持續播放的問題。拖曳時只更新預覽，放開後再跳轉到選定位置。點兩下仍可前進或倒退 10 秒。
 
 ## [1.15.0] - 2026-12-08
 

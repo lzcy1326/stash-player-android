@@ -328,7 +328,8 @@ private suspend fun AwaitPointerEventScope.awaitTapOrHandleDrag(
                     if (!isLocked() && dragMode == PlayerGestureMode.Seek && seekDragState.active) {
                         onSeekTo(seekDragState.targetPositionMs)
                     }
-                    onSeekPreview(null)
+                    // An active seek is cleaned up once in finally, including pointer cancellation.
+                    if (!seekDragState.active) onSeekPreview(null)
                     return PlayerPointerGestureResult.Handled
                 }
                 onSeekPreview(null)
@@ -467,6 +468,7 @@ private suspend fun AwaitPointerEventScope.awaitTapOrHandleDrag(
             }
         }
     } finally {
+        if (seekDragState.active) onSeekPreview(null)
         presentationSession?.takeIf { it.isPresentationActive }?.let { session ->
             onPresentationDragRelease(session.release())
         }
