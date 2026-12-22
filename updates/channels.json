@@ -1,18 +1,18 @@
 {
   "phone": {
-    "versionName": "1.15.1-lzcy1.7.2",
-    "versionCode": 66010702,
-    "apkUrl": "https://github.com/lzcy1326/stash-player-android/releases/download/phone-v1.15.1-lzcy1.7.2/StashPlayer-Mobile-1.15.1-lzcy1.7.2.apk",
-    "releaseUrl": "https://github.com/lzcy1326/stash-player-android/releases/tag/phone-v1.15.1-lzcy1.7.2",
-    "sha256": "a970e6e05e2d9f0ad8bcc50fa1ab83a36839ca4de22d422d2868fb1da62fd41b",
-    "notes": "同步上游 v1.15.1：升级 Media3 至 1.8.1，修复长关键帧间隔 MPEG-TS 视频跳转后画面停住、声音继续的问题；拖动进度条改为仅更新预览、松手后一次性精确跳转，并完善手势取消与退后台状态清理。"
+    "versionName": "1.15.2-lzcy1.7.2",
+    "versionCode": 67010702,
+    "apkUrl": "https://github.com/lzcy1326/stash-player-android/releases/download/phone-v1.15.2-lzcy1.7.2/StashPlayer-Mobile-1.15.2-lzcy1.7.2.apk",
+    "releaseUrl": "https://github.com/lzcy1326/stash-player-android/releases/tag/phone-v1.15.2-lzcy1.7.2",
+    "sha256": "8f808dec52d3fe40489aaf480d4209bcf2b38b4d3cb1b5a13a38c59a2038bfc9",
+    "notes": "同步上游 v1.15.2：修复观看时长重复累计、改进续播与播放次数同步、按服务器与账号隔离本地数据、限制播放凭据同源发送并排除备份；同时优化同域名 DNS 为内网 IPv4 优先，外网仍优先公网 IPv6。"
   },
   "tv": {
-    "versionName": "1.15.1-lzcy1.7.3",
-    "versionCode": 66010703,
-    "apkUrl": "https://github.com/lzcy1326/stash-player-android/releases/download/tv-v1.15.1-lzcy1.7.3/StashPlayer-TV-1.15.1-lzcy1.7.3.apk",
-    "releaseUrl": "https://github.com/lzcy1326/stash-player-android/releases/tag/tv-v1.15.1-lzcy1.7.3",
-    "sha256": "d6a90090af65d992fc91448b77eee97278109d9ff7eebcdaebfc6df0b289015e",
-    "notes": "同步上游 v1.15.1 播放器内核修复（Media3 1.8.1、MPEG-TS 跳转寻关键帧与首帧渲染恢复门控），并适配遥控器连续短按快进与长按拖动的播放意图判定。"
+    "versionName": "1.15.2-lzcy1.7.3",
+    "versionCode": 67010703,
+    "apkUrl": "https://github.com/lzcy1326/stash-player-android/releases/download/tv-v1.15.2-lzcy1.7.3/StashPlayer-TV-1.15.2-lzcy1.7.3.apk",
+    "releaseUrl": "https://github.com/lzcy1326/stash-player-android/releases/tag/tv-v1.15.2-lzcy1.7.3",
+    "sha256": "c1ffd2ecdac01846e224304416a9f2bea6d04d247bf04b790c3f5de5f78157f5",
+    "notes": "同步上游 v1.15.2 共享代码与按服务器/账号数据隔离（临时配对独立隔离不抢占旧记录），接入同源凭据守卫与跳转首帧确认；同时优化同域名 DNS 为内网 IPv4 优先，外网仍优先公网 IPv6。"
   }
 }
