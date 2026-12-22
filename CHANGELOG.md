@@ -4,6 +4,16 @@ All notable changes to Stash Android Player are documented here.
 
 When bumping `versionName`, add a new section for the release version and summarize the changes since the previous version. Use the matching section for the GitHub Release notes.
 
+## 手机端 [1.15.2-lzcy1.7.2] - 2026-12-22
+
+- **同步上游 v1.15.2 修复与安全加固**：修复观看时长重复累计问题，改进续播和播放次数同步；跳转后等待首帧渲染确认再结束恢复检测；短视频预加载遵循暂停状态与后台播放设置；按服务器与账号隔离本地收藏、观看记录、队列与媒体缓存；限制播放凭据仅发送至 Stash 同源，并将服务器配置排除出 Android 备份与设备迁移。
+- **优化同域名 DNS 优先级为内网 IPv4 优先**：当域名同时解析出内网 IPv4 与公网 IPv6 时，优先直连内网 IPv4（支持局域网私有段及 `100.64.0.0/10` 组网段），外网环境无内网地址时仍优先公网 IPv6。
+
+## 电视端 [1.15.2-lzcy1.7.3] - 2026-12-22
+
+- **同步上游 v1.15.2 共享代码与多账号隔离**：电视端按服务器与账号隔离本地收藏、搜索历史与媒体缓存，「仅本次生效」临时配对独立隔离且不抢占本地旧记录；播放器接入同源凭据守卫与跳转首帧确认。
+- **优化同域名 DNS 优先级为内网 IPv4 优先**：局域网内访问配置域名时优先直连 NAS 内网 IPv4，外网环境仍优先公网 IPv6。
+
 ## 手机端 [1.15.1-lzcy1.7.2] - 2026-12-21
 
 - **同步上游 v1.15.1 播放器修复**：升级 Media3 至 `1.8.1`，为关键帧间隔较长的 MPEG-TS 视频在跳转时前移读取并等待首帧渲染后再恢复播放，修复跳转后画面停住、声音继续播放的问题。
@@ -214,6 +224,17 @@ When bumping `versionName`, add a new section for the release version and summar
 - 한국어: 아직 없습니다.
 - 简体中文：暂无。
 - 繁體中文：暫無。
+
+## [1.15.2] - 2026-12-22
+
+- English: Fixed double counting of watch time and improved resume and play count syncing. Seeking now waits for playback confirmation before ending recovery. Shorts respects pause and background playback settings during preloading.
+- English: Separated favorites, watch history, queues and recommendations by server and account. Existing local records stay with the account configured at upgrade. Playback credentials are limited to the Stash origin. Server settings are excluded from Android backups and device transfers.
+- 한국어: 시청 시간이 중복 집계되는 문제를 수정하고 이어보기와 재생 횟수 동기화를 개선했습니다. 탐색 후 실제 재생을 확인할 때까지 복구 감시를 유지합니다. 쇼츠가 다음 영상을 미리 불러올 때도 일시정지 상태와 백그라운드 재생 설정을 지킵니다.
+- 한국어: 즐겨찾기, 시청 기록, 대기열, 추천 데이터를 서버와 계정별로 분리했습니다. 기존 기록은 업데이트 시 설정된 계정에 연결됩니다. 재생 인증정보는 해당 Stash 서버로만 보내며 서버 설정은 Android 백업과 기기 이전에서 제외합니다.
+- 简体中文：修复观看时长重复累计的问题，改进续播和播放次数同步。跳转后会等待播放确认再结束恢复检测。短视频预加载时会保留暂停状态并遵循后台播放设置。
+- 简体中文：按服务器和账号分开保存收藏、观看记录、队列和推荐数据。已有记录归入更新时配置的账号。播放凭据仅发送到对应的 Stash 来源。Android 备份和设备迁移不再包含服务器设置。
+- 繁體中文：修正觀看時長重複累計的問題，改善續播和播放次數同步。跳轉後會等待播放確認再結束復原偵測。短影片預載時會保留暫停狀態並遵循背景播放設定。
+- 繁體中文：依伺服器與帳號分開儲存收藏、觀看紀錄、佇列與推薦資料。既有紀錄歸入更新時設定的帳號。播放憑證僅傳送至對應的 Stash 來源。Android 備份與裝置移轉不再包含伺服器設定。
 
 ## [1.15.1] - 2026-12-21
 

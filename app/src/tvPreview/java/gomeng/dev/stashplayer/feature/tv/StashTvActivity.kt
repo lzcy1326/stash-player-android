@@ -30,6 +30,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -53,12 +54,19 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import gomeng.dev.stashplayer.R
+import gomeng.dev.stashplayer.app.LocalStashSession
+import gomeng.dev.stashplayer.app.LocalStashSessionOrNull
+import gomeng.dev.stashplayer.app.StashSession
+import gomeng.dev.stashplayer.core.local.LibraryStorage
+import gomeng.dev.stashplayer.core.local.StashLocalLibraryRepository
+import gomeng.dev.stashplayer.core.local.libraryStorage
 import gomeng.dev.stashplayer.core.network.StashGraphQlClient
 import gomeng.dev.stashplayer.core.network.StashHttpClient
 import gomeng.dev.stashplayer.core.network.StashLoginClient
 import gomeng.dev.stashplayer.core.network.StashServerAuthMode
 import gomeng.dev.stashplayer.core.network.StashServerProfile
 import gomeng.dev.stashplayer.core.network.StashSettingsRepository
+import gomeng.dev.stashplayer.core.network.localStorageScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -110,6 +118,7 @@ private fun StashTvApp(demoProfile: StashServerProfile?, backgroundEpoch: Int) {
     var initialized by remember { mutableStateOf(false) }
     var profile by remember { mutableStateOf<StashServerProfile?>(null) }
     var activeProfile by remember { mutableStateOf<StashServerProfile?>(null) }
+    var storage by remember { mutableStateOf<LibraryStorage?>(null) }
     var temporarySession by remember { mutableStateOf(false) }
     val appScope = rememberCoroutineScope()
     val privacy = remember(context) { TvPinStore(context.applicationContext) }
@@ -156,6 +165,7 @@ private fun StashTvApp(demoProfile: StashServerProfile?, backgroundEpoch: Int) {
 
     LaunchedEffect(repository) {
         val saved = demoProfile ?: repository.savedServerProfile.first()
+        storage = context.libraryStorage(saved)
         profile = saved
         activeProfile = saved
         initialized = true
@@ -168,6 +178,16 @@ private fun StashTvApp(demoProfile: StashServerProfile?, backgroundEpoch: Int) {
             } catch (_: Exception) {
                 // The library can still show its connection error and let the user retry or edit.
             }
+        }
+    }
+
+    LaunchedEffect(initialized, profile, temporarySession) {
+        if (!initialized) return@LaunchedEffect
+        val current = profile
+        storage = if (temporarySession && current != null) {
+            LibraryStorage(id = "temp_${current.localStorageScope()}", legacy = false)
+        } else {
+            context.libraryStorage(current)
         }
     }
 
@@ -284,7 +304,21 @@ private fun StashTvApp(demoProfile: StashServerProfile?, backgroundEpoch: Int) {
             )
             else -> {
                 val connected = activeProfile ?: server
-                key(connected) { TvHome(connected, onSettings = { show(TvPrivacyPage.Settings) }) }
+                val currentStorage = storage
+                if (currentStorage == null) {
+                    Text(stringResource(R.string.tv_loading))
+                } else {
+                    key(currentStorage.id, connected) {
+                        val library = remember(currentStorage.id) { StashLocalLibraryRepository(context, currentStorage) }
+                        val session = StashSession(server, connected, library)
+                        CompositionLocalProvider(
+                            LocalStashSession provides session,
+                            LocalStashSessionOrNull provides session,
+                        ) {
+                            TvHome(connected, onSettings = { show(TvPrivacyPage.Settings) })
+                        }
+                    }
+                }
             }
         }
     }

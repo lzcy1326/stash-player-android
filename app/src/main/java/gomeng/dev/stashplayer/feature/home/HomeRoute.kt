@@ -58,8 +58,8 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import gomeng.dev.stashplayer.app.LocalStashSession
 import gomeng.dev.stashplayer.core.debug.StashDebugLogBuffer
-import gomeng.dev.stashplayer.core.local.StashLocalLibraryRepository
 import gomeng.dev.stashplayer.core.model.SceneCardModel
 import gomeng.dev.stashplayer.core.model.StashMainTabSection
 import gomeng.dev.stashplayer.core.model.StashVideoFilterState
@@ -108,7 +108,7 @@ fun HomeRoute(
     onOpenPerformer: (String) -> Unit,
 ) {
     val context = LocalContext.current
-    val localRepository = remember(context) { StashLocalLibraryRepository(context) }
+    val localRepository = LocalStashSession.current.library
     val settingsRepository = remember(context) { StashSettingsRepository(context) }
     val tvPairingAction = rememberTvPairingAction(profile != null, settingsRepository)
     val queueScenes by localRepository.queueScenes.collectAsState(initial = emptyList())

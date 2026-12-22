@@ -24,21 +24,26 @@ import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import gomeng.dev.stashplayer.core.network.StashCaptionTrack
 import gomeng.dev.stashplayer.core.network.StashHttpClient
+import gomeng.dev.stashplayer.core.network.StashServerProfile
+import gomeng.dev.stashplayer.core.network.localStorageScope
+import gomeng.dev.stashplayer.core.network.withStashOriginGuard
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import java.io.File
 
 @OptIn(UnstableApi::class)
 class StashPlayerController(
     context: Context,
-    requestHeaders: Map<String, String> = emptyMap(),
+    profile: StashServerProfile,
 ) {
     private val preloadPolicy = stashPlayerPreloadPolicy()
     private val appContext = context.applicationContext
-    private val httpDataSourceFactory = OkHttpDataSource.Factory(StashHttpClient.shared)
-        .setDefaultRequestProperties(requestHeaders)
-    private val cacheDataSourceFactory = CacheDataSource.Factory()
+    private val cacheScope = profile.localStorageScope()
+    private val origin = profile.normalizedBaseUrl().toHttpUrl()
+    private val client = StashHttpClient.shared.withStashOriginGuard(origin, profile.authHeadersFor(origin.toString()))
+    private val dataSource = CacheDataSource.Factory()
         .setCache(StashPlayerMediaCache.get(appContext, preloadPolicy))
-        .setUpstreamDataSourceFactory(httpDataSourceFactory)
-        .setCacheKeyFactory { dataSpec -> sanitizedStashMediaCacheKey(dataSpec.uri.toString()) }
+        .setUpstreamDataSourceFactory(OkHttpDataSource.Factory(client))
+        .setCacheKeyFactory { spec -> "$cacheScope:" + sanitizedStashMediaCacheKey(spec.uri.toString()) }
         .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
     private val loadControl = DefaultLoadControl.Builder()
         .setBufferDurationsMs(
@@ -53,7 +58,7 @@ class StashPlayerController(
 
     val player: ExoPlayer = ExoPlayer.Builder(appContext)
         .setLoadControl(loadControl)
-        .setMediaSourceFactory(DefaultMediaSourceFactory(cacheDataSourceFactory, PlayerExtractorsFactory()))
+        .setMediaSourceFactory(DefaultMediaSourceFactory(dataSource, PlayerExtractorsFactory()))
         .build()
 
     var lastError: PlaybackException? = null
@@ -61,6 +66,11 @@ class StashPlayerController(
 
     private val handler = Handler(player.applicationLooper)
     private var pendingResume: SeekResumeGate? = null
+    private var waitingForFrameSinceMs: Long? = null
+    val seekPlaybackConfirmed: Boolean
+        get() = player.playbackState == Player.STATE_READY &&
+            (waitingForFrameSinceMs == null || !player.currentTracks.isTypeSelected(C.TRACK_TYPE_VIDEO))
+
     private val frameTimeout = Runnable { resumeIfReady(timedOut = true) }
 
     val playbackRequested: Boolean
@@ -83,6 +93,7 @@ class StashPlayerController(
 
     private val videoListener = object : AnalyticsListener {
         override fun onRenderedFirstFrame(eventTime: AnalyticsListener.EventTime, output: Any, renderTimeMs: Long) {
+            if (renderTimeMs >= (waitingForFrameSinceMs ?: Long.MAX_VALUE)) waitingForFrameSinceMs = null
             val pending = pendingResume ?: return
             pending.onFrame(renderTimeMs)
             resumeIfReady()
@@ -100,13 +111,12 @@ class StashPlayerController(
         title: String,
         startPositionMs: Long = C.TIME_UNSET,
         playWhenReady: Boolean = true,
-        requestHeaders: Map<String, String> = emptyMap(),
         captionTracks: List<StashCaptionTrack> = emptyList(),
         mimeType: String? = null,
     ) {
         lastError = null
+        waitingForFrameSinceMs = null
         cancelResume()
-        httpDataSourceFactory.setDefaultRequestProperties(requestHeaders)
         val item = MediaItem.Builder()
             .setUri(uri)
             .setMimeType(mimeType)
@@ -146,7 +156,9 @@ class StashPlayerController(
             return
         }
         pause()
-        if (resumePlayback) pendingResume = SeekResumeGate(SystemClock.elapsedRealtime())
+        val requestedAt = SystemClock.elapsedRealtime()
+        waitingForFrameSinceMs = requestedAt
+        if (resumePlayback) pendingResume = SeekResumeGate(requestedAt)
         player.seekTo(target)
         resumeIfReady()
     }

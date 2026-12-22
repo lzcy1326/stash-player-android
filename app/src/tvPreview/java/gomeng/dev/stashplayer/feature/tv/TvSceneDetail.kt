@@ -36,7 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import gomeng.dev.stashplayer.R
-import gomeng.dev.stashplayer.core.local.StashLocalLibraryRepository
+import gomeng.dev.stashplayer.app.LocalStashSession
 import gomeng.dev.stashplayer.core.model.SceneCardModel
 import gomeng.dev.stashplayer.core.network.StashGraphQlClient
 import gomeng.dev.stashplayer.core.network.StashScene
@@ -57,7 +57,7 @@ internal fun TvSceneDetail(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val localRepository = remember(context) { StashLocalLibraryRepository(context.applicationContext) }
+    val localRepository = LocalStashSession.current.library
     val favoriteIds by localRepository.favoriteSceneIds.collectAsState(initial = emptySet())
     val isFavorite = scene.id in favoriteIds
     val playFocus = remember { FocusRequester() }

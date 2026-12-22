@@ -54,7 +54,7 @@ import gomeng.dev.stashplayer.core.network.AppUpdateNotice
 import gomeng.dev.stashplayer.core.network.STASH_ANDROID_LATEST_RELEASE_API_URL
 import gomeng.dev.stashplayer.core.network.STASH_ANDROID_RELEASES_URL
 import gomeng.dev.stashplayer.core.debug.StashDebugLogBuffer
-import gomeng.dev.stashplayer.core.local.StashLocalLibraryRepository
+import gomeng.dev.stashplayer.app.LocalStashSession
 import gomeng.dev.stashplayer.core.network.StashGraphQlClient
 import gomeng.dev.stashplayer.core.network.StashLoginClient
 import gomeng.dev.stashplayer.core.network.StashServerProfile
@@ -795,7 +795,7 @@ private fun SettingsSectionCard(
 private fun ServerSettingsContent(onOpenOnboarding: () -> Unit) {
     val context = LocalContext.current
     val repository = remember(context) { StashSettingsRepository(context) }
-    val savedProfile by repository.savedServerProfile.collectAsState(initial = null)
+    val savedProfile = LocalStashSession.current.saved
     val coroutineScope = rememberCoroutineScope()
 
     var serverName by remember { mutableStateOf("Home") }
@@ -1203,7 +1203,7 @@ private fun SecuritySettingsContent() {
 private fun PlaybackSettingsContent() {
     val context = LocalContext.current
     val repository = remember(context) { StashSettingsRepository(context) }
-    val localRepository = remember(context) { StashLocalLibraryRepository(context) }
+    val localRepository = LocalStashSession.current.library
     val defaultStreamPreference by repository.defaultStreamPreference.collectAsState(
         initial = StashSettingsRepository.DEFAULT_STREAM_PREFERENCE,
     )

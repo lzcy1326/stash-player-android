@@ -15,3 +15,9 @@ captures/
 .env
 
 .workbuddy/
+
+# Local Kotlin sessions, release test bytecode and private test settings
+.kotlin/
+__pycache__/
+.env.*
+!.env.example

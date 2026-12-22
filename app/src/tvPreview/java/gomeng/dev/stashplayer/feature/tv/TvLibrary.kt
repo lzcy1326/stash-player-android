@@ -55,8 +55,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import gomeng.dev.stashplayer.R
+import gomeng.dev.stashplayer.app.LocalStashSession
 import gomeng.dev.stashplayer.core.local.RecentSearchTerm
-import gomeng.dev.stashplayer.core.local.StashLocalLibraryRepository
 import gomeng.dev.stashplayer.core.model.SceneCardModel
 import gomeng.dev.stashplayer.core.model.StashPlaybackState
 import gomeng.dev.stashplayer.core.model.StashVideoFilterState
@@ -106,7 +106,7 @@ internal fun TvLibrary(
     val historyButton = remember { FocusRequester() }
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
-    val repository = remember(context) { StashLocalLibraryRepository(context) }
+    val repository = LocalStashSession.current.library
     val history = remember(repository) {
         repository.recentSearchTerms.catch { error ->
             if (error is IOException) emit(emptyList()) else throw error

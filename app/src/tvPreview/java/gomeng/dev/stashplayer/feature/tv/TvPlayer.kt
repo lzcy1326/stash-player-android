@@ -68,6 +68,7 @@ import gomeng.dev.stashplayer.core.model.SceneCardModel
 import gomeng.dev.stashplayer.core.network.GraphQlStashStreamResolver
 import gomeng.dev.stashplayer.core.network.ResolvedStashStreamCandidate
 import gomeng.dev.stashplayer.core.network.StashGraphQlClient
+import gomeng.dev.stashplayer.core.network.StashHttpClient
 import gomeng.dev.stashplayer.core.network.StashServerProfile
 import gomeng.dev.stashplayer.core.network.StashSettingsRepository
 import gomeng.dev.stashplayer.core.network.StashStream
@@ -96,7 +97,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import okhttp3.OkHttpClient
 
 private const val TV_CONTROLS_AUTO_HIDE_MS = 5_000L
 
@@ -127,7 +127,7 @@ internal fun TvPlayer(
     val playbackEndAction by settingsRepository.playbackEndAction.collectAsState(
         initial = StashSettingsRepository.DEFAULT_PLAYBACK_END_ACTION,
     )
-    val controller = remember(scene.id) { StashPlayerController(context) }
+    val controller = remember(scene.id, profile) { StashPlayerController(context, profile) }
     val player = controller.player
     val scope = rememberCoroutineScope()
     val saveMutex = remember { Mutex() }
@@ -174,7 +174,12 @@ internal fun TvPlayer(
     var lastPressAt by remember { mutableLongStateOf(0L) }
     val spriteLoader = remember(context) {
         ImageLoader.Builder(context)
-            .okHttpClient { OkHttpClient.Builder().followRedirects(false).followSslRedirects(false).build() }
+            .okHttpClient {
+                StashHttpClient.shared.newBuilder()
+                    .followRedirects(false)
+                    .followSslRedirects(false)
+                    .build()
+            }
             .build()
     }
     DisposableEffect(spriteLoader) { onDispose { spriteLoader.shutdown() } }
@@ -222,7 +227,6 @@ internal fun TvPlayer(
             title = media.title,
             startPositionMs = startMs,
             playWhenReady = autoplay && lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED),
-            requestHeaders = source?.requestHeaders ?: media.requestHeaders,
             mimeType = if (source?.isHlsManifest ?: media.sourceIsHlsManifest) MimeTypes.APPLICATION_M3U8 else null,
         )
     }

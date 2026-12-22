@@ -1,10 +1,13 @@
 package gomeng.dev.stashplayer.core.network
 
-import java.net.InetAddress
+import java.net.Inet4Address
 import java.net.Inet6Address
+import java.net.InetAddress
 import java.util.concurrent.TimeUnit
 import okhttp3.Dns
+import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
+import okhttp3.Request
 
 /**
  * Shared connection pool for Stash GraphQL, media metadata, and thumbnail requests.
@@ -15,7 +18,7 @@ import okhttp3.OkHttpClient
 object StashHttpClient {
     val dns: Dns = object : Dns {
         override fun lookup(hostname: String): List<InetAddress> =
-            preferStashIpv6(Dns.SYSTEM.lookup(hostname))
+            preferStashLocalIpv4ThenIpv6(Dns.SYSTEM.lookup(hostname))
     }
 
     val shared: OkHttpClient by lazy {
@@ -26,5 +29,54 @@ object StashHttpClient {
     }
 }
 
-internal fun preferStashIpv6(addresses: List<InetAddress>): List<InetAddress> =
-    addresses.sortedBy { if (it is Inet6Address) 0 else 1 }
+internal fun preferStashLocalIpv4ThenIpv6(addresses: List<InetAddress>): List<InetAddress> =
+    addresses.sortedBy(::stashAddressPriority)
+
+private fun stashAddressPriority(address: InetAddress): Int = when (address) {
+    is Inet4Address -> if (address.isLocalPrivateIpv4()) 0 else 3
+    is Inet6Address -> if (address.isLocalPrivateIpv6()) 1 else 2
+    else -> 4
+}
+
+private fun Inet4Address.isLocalPrivateIpv4(): Boolean {
+    if (isSiteLocalAddress || isLoopbackAddress || isLinkLocalAddress) return true
+    val bytes = address
+    // 100.64.0.0/10 (RFC 6598 CGNAT / Tailscale / WireGuard overlay LANs)
+    val b0 = bytes[0].toInt() and 0xFF
+    val b1 = bytes[1].toInt() and 0xFF
+    return b0 == 100 && (b1 in 64..127)
+}
+
+private fun Inet6Address.isLocalPrivateIpv6(): Boolean {
+    if (isSiteLocalAddress || isLoopbackAddress || isLinkLocalAddress) return true
+    // Unique Local Addresses: fc00::/7
+    val b0 = address[0].toInt() and 0xFF
+    return (b0 and 0xFE) == 0xFC
+}
+
+// Network interceptors run for each redirect hop. A media playlist can also start
+// new calls to other hosts, so playback supplies a fixed trusted origin.
+internal fun OkHttpClient.withStashOriginGuard(
+    origin: HttpUrl? = null,
+    headers: Map<String, String> = emptyMap(),
+): OkHttpClient = newBuilder()
+    .followSslRedirects(false)
+    .addNetworkInterceptor { chain ->
+        val trusted = origin ?: chain.call().request().url
+        chain.proceed(chain.request().forStashOrigin(trusted, headers))
+    }
+    .build()
+
+internal fun Request.forStashOrigin(origin: HttpUrl, headers: Map<String, String>): Request {
+    val sameOrigin = url.scheme == origin.scheme && url.host == origin.host && url.port == origin.port
+    return newBuilder().apply {
+        if (sameOrigin) {
+            headers.forEach { (name, value) -> header(name, value) }
+        } else {
+            removeHeader("Cookie")
+            removeHeader("ApiKey")
+            removeHeader("Authorization")
+            headers.keys.forEach { removeHeader(it) }
+        }
+    }.build()
+}

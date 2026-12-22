@@ -61,7 +61,10 @@ import gomeng.dev.stashplayer.core.model.StashMediaFormatFilter
 import gomeng.dev.stashplayer.core.model.StashSelectedTag
 import gomeng.dev.stashplayer.core.model.nextStashRandomSortSeed
 import gomeng.dev.stashplayer.core.model.defaultStashExploreSortOptions
+import gomeng.dev.stashplayer.app.LocalStashSessionOrNull
+import gomeng.dev.stashplayer.core.local.LibraryStorage
 import gomeng.dev.stashplayer.core.local.StashLocalLibraryRepository
+import gomeng.dev.stashplayer.core.network.localStorageScope
 import gomeng.dev.stashplayer.core.network.StashGraphQlClient
 import gomeng.dev.stashplayer.core.network.StashStudioCard
 import gomeng.dev.stashplayer.core.network.StashPerformerSceneSummary
@@ -126,7 +129,13 @@ fun StudioDetailRoute(
     val mutationStatus = mutationStatuses[studioId]
     val scenesState: StudioScenesViewModel = viewModel()
     val context = LocalContext.current
-    val localRepository = remember(context) { StashLocalLibraryRepository(context) }
+    val sessionLibrary = LocalStashSessionOrNull.current?.library
+    val localRepository = remember(context, sessionLibrary, profile) {
+        sessionLibrary ?: StashLocalLibraryRepository(
+            context,
+            LibraryStorage(profile?.localStorageScope() ?: "offline", legacy = false),
+        )
+    }
     val favorites by localRepository.favoriteSceneIds.collectAsState(initial = emptySet())
     val watchLater by localRepository.watchLaterSceneIds.collectAsState(initial = emptySet())
     val queue by localRepository.queueSceneIds.collectAsState(initial = emptySet())

@@ -64,7 +64,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import gomeng.dev.stashplayer.R
-import gomeng.dev.stashplayer.core.local.StashLocalLibraryRepository
+import gomeng.dev.stashplayer.app.LocalStashSession
 import gomeng.dev.stashplayer.core.local.applyLocalFavoriteFilter
 import gomeng.dev.stashplayer.core.model.GalleryImageModel
 import gomeng.dev.stashplayer.core.model.SceneCardModel
@@ -161,8 +161,6 @@ private fun TopLevelPlaceholder(destination: TopLevelDestination) {
     }
 }
 
-private data class LoadedServerProfile(val profile: StashServerProfile?)
-
 private data class ActiveGalleryPhotoViewer(
     val initialIndex: Int,
     val images: List<GalleryImageModel>,
@@ -190,17 +188,11 @@ fun StashNavHost(
 ) {
     val context = LocalContext.current
     val settingsRepository = remember(context) { StashSettingsRepository(context) }
-    val localRepository = remember(context) { StashLocalLibraryRepository(context) }
-    val loadedProfile by produceState<LoadedServerProfile?>(initialValue = null, settingsRepository) {
-        settingsRepository.savedServerProfile.collect { profile -> value = LoadedServerProfile(profile) }
-    }
+    val localRepository = LocalStashSession.current.library
+    val savedProfile = LocalStashSession.current.saved
+    val runtimeProfile = LocalStashSession.current.active
     val navigationFeatures by settingsRepository.bottomNavigationFeatures.collectAsState(initial = null)
-    val savedProfile = loadedProfile?.profile
-    if (loadedProfile == null || navigationFeatures == null) return
-    val loadedRuntimeProfile by produceState<LoadedServerProfile?>(initialValue = null, settingsRepository) {
-        settingsRepository.serverProfile.collect { profile -> value = LoadedServerProfile(profile) }
-    }
-    val runtimeProfile = loadedRuntimeProfile?.profile
+    if (navigationFeatures == null) return
     val latestRuntimeProfile by rememberUpdatedState(runtimeProfile)
     val performerMutationScope = rememberCoroutineScope()
     val studioMutations = remember(runtimeProfile) {
@@ -594,7 +586,7 @@ fun StashNavHost(
                         )
                     }
                     composable(TopLevelDestination.Home.route) {
-                        if (loadedRuntimeProfile != null) HomeRoute(
+                        if (savedProfile == null || runtimeProfile != null) HomeRoute(
                             isFoldLikeLayout = isFoldLikeLayout,
                             profile = runtimeProfile,
                             onOpenScene = { sceneId, scenes, randomShuffle ->

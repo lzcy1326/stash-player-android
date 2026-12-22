@@ -38,6 +38,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import gomeng.dev.stashplayer.R
+import gomeng.dev.stashplayer.app.LocalStashSession
 import gomeng.dev.stashplayer.core.debug.StashDebugLogBuffer
 import gomeng.dev.stashplayer.core.network.StashBoxConfig
 import gomeng.dev.stashplayer.core.network.StashGraphQlClient
@@ -68,8 +69,8 @@ private enum class SelectiveTaskMode {
 internal fun ServerTasksContent() {
     val context = LocalContext.current
     val repository = remember(context) { StashSettingsRepository(context) }
-    val savedProfile by repository.savedServerProfile.collectAsState(initial = null)
-    val runtimeProfile by repository.serverProfile.collectAsState(initial = null)
+    val savedProfile = LocalStashSession.current.saved
+    val runtimeProfile = LocalStashSession.current.active
     val coroutineScope = rememberCoroutineScope()
 
     var isSettingsLoading by remember { mutableStateOf(false) }

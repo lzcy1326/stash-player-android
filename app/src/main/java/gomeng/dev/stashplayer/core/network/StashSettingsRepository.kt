@@ -40,11 +40,9 @@ import gomeng.dev.stashplayer.core.model.stashImageSortOptions
 import gomeng.dev.stashplayer.core.model.STASH_SHORTS_DEFAULT_MAX_DURATION_SECONDS
 import gomeng.dev.stashplayer.core.model.coerceShortsMaxDurationSeconds
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
 
@@ -101,21 +99,18 @@ class StashSettingsRepository(private val context: Context) {
         }
     }
 
-    @OptIn(ExperimentalCoroutinesApi::class)
-    val serverProfile: Flow<StashServerProfile?> = savedServerProfile.flatMapLatest { profile ->
-        flow {
-            if (profile == null) {
-                emit(null)
-                return@flow
-            }
-            while (true) {
-                emit(
-                    resolveReachableStashServerProfile(profile) { preferred ->
-                        runCatching { StashGraphQlClient(preferred, fallbackProbeHttpClient).testConnection() }.isSuccess
-                    },
-                )
-                delay(FALLBACK_RECHECK_INTERVAL_MS)
-            }
+    internal fun reachableProfile(profile: StashServerProfile?): Flow<StashServerProfile?> = flow {
+        if (profile == null) {
+            emit(null)
+            return@flow
+        }
+        while (true) {
+            emit(
+                resolveReachableStashServerProfile(profile) { preferred ->
+                    runCatching { StashGraphQlClient(preferred, fallbackProbeHttpClient).testConnection() }.isSuccess
+                },
+            )
+            delay(FALLBACK_RECHECK_INTERVAL_MS)
         }
     }
 

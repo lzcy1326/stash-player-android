@@ -68,7 +68,9 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import gomeng.dev.stashplayer.core.debug.StashDebugLogBuffer
 import gomeng.dev.stashplayer.core.local.SAVED_PLAYBACK_QUEUE_LIMIT
-import gomeng.dev.stashplayer.core.local.StashLocalLibraryRepository
+import gomeng.dev.stashplayer.app.LocalStashSession
+import gomeng.dev.stashplayer.app.StashPlayerApp
+import gomeng.dev.stashplayer.core.player.PlaybackClock
 import gomeng.dev.stashplayer.core.model.SceneBulkDeleteConfirmationState
 import gomeng.dev.stashplayer.core.model.SceneBulkDeleteResult
 import gomeng.dev.stashplayer.core.model.SimilarSceneRecommendation
@@ -193,8 +195,8 @@ import gomeng.dev.stashplayer.core.player.toPlayerSceneCardModel
 import gomeng.dev.stashplayer.core.ui.components.SceneBulkDeleteConfirmationDialog
 import kotlinx.coroutines.CancellationException
 import java.io.IOException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -231,6 +233,9 @@ private val PLAYER_SIDE_CONTROL_OVERLAY_AUTO_HIDE_MS = 2_000L
 private val PLAYER_SIDE_CONTROL_OVERLAY_FADE_MS = 220
 private const val STASH_TAG_RESOURCE_GENERATION_POLL_INTERVAL_MS = 2_000L
 private const val STASH_TAG_RESOURCE_GENERATION_MAX_POLLS = 90
+
+// Final saves outlive their route. Keep a late response from overwriting a newer position.
+private val activitySaveMutex = Mutex()
 
 private object PlayerSceneAddPlaySessionGuard {
     private var state = PlayerSceneAddPlaySyncState()
@@ -283,7 +288,7 @@ fun PlayerRoute(
     LaunchedEffect(sceneId) {
         onPlaylistDrawerOpen(sceneId, 2)
     }
-    val profile by settingsRepository.serverProfile.collectAsState(initial = null)
+    val profile = LocalStashSession.current.active
     val playerDebugOverlayEnabled by settingsRepository.playerDebugOverlayEnabled.collectAsState(
         initial = StashSettingsRepository.DEFAULT_PLAYER_DEBUG_OVERLAY_ENABLED,
     )
@@ -478,7 +483,7 @@ private fun RealPlayerRoute(
     val localView = LocalView.current
     val configuration = LocalConfiguration.current
     val isLandscape = configuration.screenWidthDp > configuration.screenHeightDp
-    val localRepository = remember(context) { StashLocalLibraryRepository(context) }
+    val localRepository = LocalStashSession.current.library
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
     val latestPlaylistCheckpoint by rememberUpdatedState(onPlaylistCheckpoint)
@@ -510,10 +515,10 @@ private fun RealPlayerRoute(
         PlayerStreamSelectionController.coerceCandidateIndex(activeCandidateIndex, resolvedCandidates.size),
     ]
     val activeCandidateKey = PlayerStreamSelectionController.candidateKey(activeCandidate)
-    val controller = remember(stream.sceneId, stream.requestHeaders) {
+    val controller = remember(stream.sceneId, profile) {
         StashPlayerController(
             context = context,
-            requestHeaders = stream.requestHeaders,
+            profile = profile,
         )
     }
     LaunchedEffect(controller) {
@@ -893,8 +898,10 @@ private fun RealPlayerRoute(
             }
         }
     }
+    val playCountKey = localRepository.storage.id + ":" + sceneId
     var playCountSynced by remember(sceneId) { mutableStateOf(false) }
-    var accumulatedPlaySeconds by remember(sceneId) { mutableFloatStateOf(0f) }
+    val playClock = remember(sceneId) { PlaybackClock() }
+    val applicationScope = (context.applicationContext as StashPlayerApp).applicationScope
     var resumeSaveState by remember(sceneId) { mutableStateOf(PlayerResumeSaveEffectState()) }
     var autoAdvancedFromSceneId by remember(sceneId) { mutableStateOf<String?>(null) }
     var repeatedFromSceneId by remember(sceneId) { mutableStateOf<String?>(null) }
@@ -1050,7 +1057,6 @@ private fun RealPlayerRoute(
             title = stream.title,
             startPositionMs = startPositionMs.coerceAtLeast(0L),
             playWhenReady = true,
-            requestHeaders = activeCandidate.requestHeaders,
         )
     }
 
@@ -1083,28 +1089,39 @@ private fun RealPlayerRoute(
         if (playbackPrepared && currentDurationMs > 0 && seekPreviewState.preview == null) {
             latestPlaylistCheckpoint?.invoke(currentPositionMs.coerceAtMost(currentDurationMs))
         }
-        val decision = PlayerResumeSyncPolicy.resolveResumeSave(
-            state = resumeSaveState,
-            reason = reason,
-            playbackPrepared = playbackPrepared,
-            isPlaying = controller.player.isPlaying,
-            positionMs = currentPositionMs,
-            durationMs = currentDurationMs,
-            accumulatedPlaySeconds = accumulatedPlaySeconds.toDouble(),
-            nowMs = nowMs,
-        )
-        if (!decision.shouldSave) return
-
-        resumeSaveState = decision.state
-        val savePayload = decision.payload ?: return
-        CoroutineScope(Dispatchers.IO).launch {
-            runCatching { client.saveActivity(sceneId, savePayload.resumeTimeSeconds, savePayload.playDurationSeconds) }
+        if (!playbackPrepared || currentPositionMs <= 0L) return
+        val playing = controller.player.isPlaying
+        val played = playClock.seconds()
+        applicationScope.launch {
+            activitySaveMutex.withLock {
+                val decision = PlayerResumeSyncPolicy.resolveResumeSave(
+                    state = resumeSaveState,
+                    reason = reason,
+                    playbackPrepared = true,
+                    isPlaying = playing,
+                    positionMs = currentPositionMs,
+                    durationMs = currentDurationMs,
+                    accumulatedPlaySeconds = played,
+                    nowMs = nowMs,
+                )
+                val payload = decision.payload ?: return@withLock
+                try {
+                    client.saveActivity(sceneId, payload.resumeTimeSeconds, payload.playDurationSeconds)
+                    resumeSaveState = decision.state.copy(lastSeekAtMs = resumeSaveState.lastSeekAtMs)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // The next periodic or final save still includes the unacknowledged interval.
+                    StashDebugLogBuffer.record("Player", "Activity save failed")
+                }
+            }
         }
     }
 
     DisposableEffect(controller, sceneId) {
         val autoAdvanceArmListener = object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
+                playClock.setPlaying(isPlaying)
                 if (isPlaying) {
                     autoAdvanceArmed = true
                 }
@@ -1117,8 +1134,10 @@ private fun RealPlayerRoute(
                     .takeIf { it.isNotBlank() }
             }
         }
+        playClock.setPlaying(controller.player.isPlaying)
         controller.player.addListener(autoAdvanceArmListener)
         onDispose {
+            playClock.setPlaying(false)
             controller.player.removeListener(autoAdvanceArmListener)
             requestResumeActivitySave(PlayerResumeSaveReason.Final)
             controller.release()
@@ -1167,7 +1186,6 @@ private fun RealPlayerRoute(
             title = stream.title,
             startPositionMs = startPositionMs,
             playWhenReady = true,
-            requestHeaders = activeCandidate.requestHeaders,
             captionTracks = stream.captionTracks,
         )
         playbackPrepared = true
@@ -1201,10 +1219,10 @@ private fun RealPlayerRoute(
             }
             if (isPlaying) {
                 autoAdvanceArmed = true
-                accumulatedPlaySeconds += 0.5f
             }
             val pendingSeekUpdate = PlayerSeekPreviewController.resolvePendingSeekWatch(
                 state = seekPreviewState,
+                playbackConfirmed = controller.seekPlaybackConfirmed,
                 currentPositionMs = positionMs,
                 hasFallbackCandidate = activeCandidateIndex < resolvedCandidates.lastIndex,
                 nowMs = System.currentTimeMillis(),
@@ -1226,18 +1244,18 @@ private fun RealPlayerRoute(
             if (!playCountSynced) {
                 val nowMs = System.currentTimeMillis()
                 val shouldCallAddPlay = PlayerSceneAddPlaySessionGuard.reserve(
-                    sceneId = sceneId,
-                    accumulatedPlaySeconds = accumulatedPlaySeconds.toDouble(),
+                    sceneId = playCountKey,
+                    accumulatedPlaySeconds = playClock.seconds(),
                     nowMs = nowMs,
                 )
                 if (shouldCallAddPlay) {
                     runCatching { client.addPlay(sceneId) }
                         .onSuccess {
-                            PlayerSceneAddPlaySessionGuard.markSucceeded(sceneId, System.currentTimeMillis())
+                            PlayerSceneAddPlaySessionGuard.markSucceeded(playCountKey, System.currentTimeMillis())
                             playCountSynced = true
                         }
                         .onFailure {
-                            PlayerSceneAddPlaySessionGuard.markFailed(sceneId)
+                            PlayerSceneAddPlaySessionGuard.markFailed(playCountKey)
                         }
                 }
             }

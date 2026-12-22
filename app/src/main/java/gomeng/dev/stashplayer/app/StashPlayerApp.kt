@@ -18,6 +18,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.key
+import gomeng.dev.stashplayer.core.local.StashLocalLibraryRepository
+import gomeng.dev.stashplayer.core.local.libraryStorage
+import gomeng.dev.stashplayer.core.network.StashServerProfile
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -35,6 +42,7 @@ import coil.decode.GifDecoder
 import coil.decode.ImageDecoderDecoder
 import coil.decode.SvgDecoder
 import gomeng.dev.stashplayer.core.network.StashHttpClient
+import gomeng.dev.stashplayer.core.network.withStashOriginGuard
 import gomeng.dev.stashplayer.app.navigation.StashNavHost
 import gomeng.dev.stashplayer.app.navigation.isFoldLikeLayoutBySmallestWidthDp
 import gomeng.dev.stashplayer.core.debug.StashDebugLogBuffer
@@ -75,7 +83,7 @@ class StashPlayerApp : Application(), ImageLoaderFactory {
     }
 
     override fun newImageLoader(): ImageLoader = ImageLoader.Builder(this)
-        .okHttpClient(StashHttpClient.shared)
+        .okHttpClient { StashHttpClient.shared.withStashOriginGuard() }
         .components {
             add(SvgDecoder.Factory())
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -86,6 +94,15 @@ class StashPlayerApp : Application(), ImageLoaderFactory {
         }
         .build()
 }
+
+internal data class StashSession(
+    val saved: StashServerProfile?,
+    val active: StashServerProfile?,
+    val library: StashLocalLibraryRepository,
+)
+
+internal val LocalStashSession = compositionLocalOf<StashSession> { error("Missing Stash session") }
+internal val LocalStashSessionOrNull = compositionLocalOf<StashSession?> { null }
 
 @Composable
 fun StashPlayerAppRoot() {
@@ -108,7 +125,11 @@ fun StashPlayerAppRoot() {
     val recentAppsPrivacyEnabled by repository.recentAppsPrivacyEnabled.collectAsState(
         initial = StashSettingsRepository.DEFAULT_RECENT_APPS_PRIVACY_ENABLED,
     )
-    val savedProfile by repository.savedServerProfile.collectAsState(initial = null)
+    val binding by remember(repository) {
+        repository.savedServerProfile.distinctUntilChanged().map { profile ->
+            profile to context.libraryStorage(profile)
+        }
+    }.collectAsState(initial = null)
     val biometricAppLockEnabledState = repository.biometricAppLockEnabled.collectAsState(initial = null as Boolean?)
     val biometricAppLockEnabled = biometricAppLockEnabledState.value
     var appSessionUnlocked by rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
@@ -162,6 +183,7 @@ fun StashPlayerAppRoot() {
                     },
                 color = Color.Transparent,
             ) {
+                val (savedProfile, storage) = binding ?: return@Surface
                 biometricAppLockEnabled?.let { appLockEnabled ->
                     BiometricAppLockGate(
                         hasSavedProfile = savedProfile != null,
@@ -169,10 +191,22 @@ fun StashPlayerAppRoot() {
                         appSessionUnlocked = appSessionUnlocked,
                         onUnlocked = { appSessionUnlocked = true },
                     ) {
-                        StashNavHost(
-                            isFoldLikeLayout = isFoldLikeLayout,
-                            uiScale = uiScale,
-                        )
+                        key(storage.id) {
+                            val library = remember { StashLocalLibraryRepository(context, storage) }
+                            val activeProfile by remember(savedProfile) {
+                                repository.reachableProfile(savedProfile)
+                            }.collectAsState(initial = null)
+                            val session = StashSession(savedProfile, activeProfile, library)
+                            CompositionLocalProvider(
+                                LocalStashSession provides session,
+                                LocalStashSessionOrNull provides session,
+                            ) {
+                                StashNavHost(
+                                    isFoldLikeLayout = isFoldLikeLayout,
+                                    uiScale = uiScale,
+                                )
+                            }
+                        }
                     }
                 }
             }
