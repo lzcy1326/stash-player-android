@@ -423,7 +423,7 @@ fun buildStashCaptionTracks(
     val baseUrl = captionBaseUrl?.trim()?.takeIf { it.isNotBlank() } ?: return emptyList()
     return captions.mapNotNull { caption ->
         val languageCode = caption.languageCode.trim().takeIf { it.isNotBlank() } ?: return@mapNotNull null
-        val captionType = caption.captionType.trim().lowercase().takeIf { it.isNotBlank() } ?: return@mapNotNull null
+        val captionType = caption.captionType.trim().takeIf { it.isNotBlank() } ?: return@mapNotNull null
         val trackUrl = appendStashCaptionQuery(baseUrl, languageCode, captionType)
         StashCaptionTrack(
             languageCode = languageCode,
