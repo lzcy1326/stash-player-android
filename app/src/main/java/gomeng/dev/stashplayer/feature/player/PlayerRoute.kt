@@ -193,6 +193,8 @@ import gomeng.dev.stashplayer.core.player.nextPlayerMediaSessionId
 import gomeng.dev.stashplayer.core.player.playerPlaybackOrientationHudText
 import gomeng.dev.stashplayer.core.player.togglePlayerLockState
 import gomeng.dev.stashplayer.core.player.shouldDisableSubtitleTrack
+import gomeng.dev.stashplayer.core.player.resolvePhoneSubtitleLayoutMetrics
+import gomeng.dev.stashplayer.core.player.resolvePlayerOverlayVisibilityPolicy
 import gomeng.dev.stashplayer.core.player.subtitleTrackLanguageCode
 import gomeng.dev.stashplayer.core.player.toPlayerSceneCardModel
 import gomeng.dev.stashplayer.core.ui.components.SceneBulkDeleteConfirmationDialog
@@ -652,6 +654,7 @@ private fun RealPlayerRoute(
     var sideControlOverlayVisible by remember { mutableStateOf(false) }
     var sideControlOverlayDragging by remember { mutableStateOf(false) }
     var subtitleCueText by remember(stream) { mutableStateOf<String?>(null) }
+    var bottomControlsHeightPx by remember { mutableFloatStateOf(0f) }
     val latestSubtitleLanguage by rememberUpdatedState(subtitleLanguage)
     var prefetchedCaptionTracks by remember(stream, profile) {
         mutableStateOf<List<StashCaptionTrack>?>(
@@ -2158,8 +2161,8 @@ private fun RealPlayerRoute(
         onBottomControlsGestureBoundsChanged = { bounds ->
             playerGestureExclusionBounds = bounds
         },
-        onBottomControlsHeightChanged = { _ ->
-            // Fullscreen chrome no longer measures or reveals an in-player drawer.
+        onBottomControlsHeightChanged = { heightPx ->
+            bottomControlsHeightPx = heightPx
         },
         onPlayerGestureSuspendedByModalSurfaceChanged = { suspended ->
             playerGesturesSuspendedByModalSurface = suspended
@@ -2249,12 +2252,29 @@ private fun RealPlayerRoute(
             onPresentationDragRelease = ::releasePresentationDrag,
         )
 
-        if (!pictureInPictureActive) {
+        val subtitleOverlayVisibilityPolicy = resolvePlayerOverlayVisibilityPolicy(
+            controlsVisible = controlsVisible,
+            locked = locked,
+            infoDrawerExpanded = infoDrawerState == PlayerInfoDrawerState.Expanded,
+        )
+        val subtitleLayoutMetrics = resolvePhoneSubtitleLayoutMetrics(
+            pictureInPictureActive = pictureInPictureActive,
+            seekPreviewActive = seekPreview != null,
+            isFullscreenOrLandscape = isLandscape || fullscreenChromeActive,
+            showBottomControls = subtitleOverlayVisibilityPolicy.showBottomControls,
+            showTopControls = subtitleOverlayVisibilityPolicy.showTopControls,
+            measuredBottomControlsHeightDp = with(LocalDensity.current) { bottomControlsHeightPx.toDp().value },
+        )
+        if (subtitleLayoutMetrics.visible) {
             PlayerSubtitleOverlay(
                 cueText = subtitleCueText,
                 fontScale = subtitleFontScale,
                 position = subtitlePosition,
                 alignment = subtitleTextAlignment,
+                baseFontSizeSp = subtitleLayoutMetrics.baseFontSizeSp,
+                bottomPadding = subtitleLayoutMetrics.bottomPaddingDp.dp,
+                topPadding = subtitleLayoutMetrics.topPaddingDp.dp,
+                horizontalPadding = subtitleLayoutMetrics.horizontalPaddingDp.dp,
             )
         }
 

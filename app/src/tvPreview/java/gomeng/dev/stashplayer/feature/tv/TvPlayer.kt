@@ -53,7 +53,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -93,6 +95,7 @@ import gomeng.dev.stashplayer.core.player.nextTvScrubTarget
 import gomeng.dev.stashplayer.core.player.resolvePlayerOpeningPositionMs
 import gomeng.dev.stashplayer.core.player.resolvePlayerResumeActivitySavePayload
 import gomeng.dev.stashplayer.core.player.resolveTvAutoAdvanceStartPlan
+import gomeng.dev.stashplayer.core.player.resolveTvSubtitleLayoutMetrics
 import gomeng.dev.stashplayer.core.player.shouldDisableSubtitleTrack
 import gomeng.dev.stashplayer.core.player.subtitleTrackLanguageCode
 import gomeng.dev.stashplayer.core.player.tvSeekStepMs
@@ -161,6 +164,8 @@ internal fun TvPlayer(
     var candidate by remember { mutableStateOf<ResolvedStashStreamCandidate?>(null) }
     var prefetchedCaptions by remember(scene.id) { mutableStateOf<List<StashCaptionTrack>>(emptyList()) }
     var subtitleCueText by remember(scene.id) { mutableStateOf<String?>(null) }
+    var bottomControlsHeightPx by remember { mutableFloatStateOf(0f) }
+    val density = LocalDensity.current
     var controlsVisible by remember { mutableStateOf(false) }
     var speedMenuOpen by remember { mutableStateOf(false) }
     var wasSpeedMenuOpen by remember { mutableStateOf(false) }
@@ -673,14 +678,27 @@ internal fun TvPlayer(
         },
     ) {
         PlayerSurface(controller, aspectRatioMode, Modifier.fillMaxSize())
-        if (previewTarget == null && !hasError && !closing) {
+        val tvControlsBarsVisible = showControls && !hasError && !settingsOpen
+        val tvStartupHintVisible = !showControls && autoAdvancePrompt == null && loadedOnce && showHint
+        val tvSubtitleLayout = resolveTvSubtitleLayoutMetrics(
+            previewActive = previewTarget != null,
+            hasError = hasError,
+            closing = closing,
+            showBottomControls = tvControlsBarsVisible,
+            showTopControls = tvControlsBarsVisible,
+            showStartupHint = tvStartupHintVisible,
+            measuredBottomControlsHeightDp = with(density) { bottomControlsHeightPx.toDp().value },
+        )
+        if (tvSubtitleLayout.visible) {
             PlayerSubtitleOverlay(
                 cueText = subtitleCueText,
                 fontScale = subtitleFontScale,
                 position = subtitlePosition,
                 alignment = subtitleTextAlignment,
-                baseFontSizeSp = 22f,
-                bottomPadding = if (showControls) 136.dp else 48.dp,
+                baseFontSizeSp = tvSubtitleLayout.baseFontSizeSp,
+                bottomPadding = tvSubtitleLayout.bottomPaddingDp.dp,
+                topPadding = tvSubtitleLayout.topPaddingDp.dp,
+                horizontalPadding = tvSubtitleLayout.horizontalPaddingDp.dp,
             )
         }
         if (!showControls && autoAdvancePrompt == null) {
@@ -740,6 +758,9 @@ internal fun TvPlayer(
                 Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
+                    .onGloballyPositioned { coordinates ->
+                        bottomControlsHeightPx = coordinates.size.height.toFloat()
+                    }
                     .background(
                         Brush.verticalGradient(
                             colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.72f)),
