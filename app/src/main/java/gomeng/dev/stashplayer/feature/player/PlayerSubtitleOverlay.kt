@@ -12,6 +12,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import gomeng.dev.stashplayer.core.player.SubtitlePosition
@@ -25,6 +26,8 @@ fun BoxScope.PlayerSubtitleOverlay(
     position: SubtitlePosition,
     alignment: SubtitleTextAlignment,
     modifier: Modifier = Modifier,
+    baseFontSizeSp: Float = 18f,
+    bottomPadding: Dp = 40.dp,
 ) {
     val normalizedCueText = cueText?.trim()?.takeIf { it.isNotBlank() } ?: return
     Text(
@@ -32,11 +35,11 @@ fun BoxScope.PlayerSubtitleOverlay(
         modifier = modifier
             .align(position.toBoxAlignment())
             .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 40.dp)
+            .padding(start = 24.dp, end = 24.dp, top = 40.dp, bottom = bottomPadding)
             .background(Color.Black.copy(alpha = StashAlpha.PlayerHudSurface), MaterialTheme.shapes.medium)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         color = Color.White,
-        style = MaterialTheme.typography.titleMedium.copy(fontSize = (18f * fontScale).sp),
+        style = MaterialTheme.typography.titleMedium.copy(fontSize = (baseFontSizeSp * fontScale).sp),
         textAlign = alignment.toTextAlign(),
     )
 }

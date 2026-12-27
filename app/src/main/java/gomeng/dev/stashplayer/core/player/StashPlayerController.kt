@@ -11,8 +11,11 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.database.StandaloneDatabaseProvider
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
@@ -29,6 +32,7 @@ import gomeng.dev.stashplayer.core.network.localStorageScope
 import gomeng.dev.stashplayer.core.network.withStashOriginGuard
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import java.io.File
+import java.util.Locale
 
 @OptIn(UnstableApi::class)
 class StashPlayerController(
@@ -40,11 +44,12 @@ class StashPlayerController(
     private val cacheScope = profile.localStorageScope()
     private val origin = profile.normalizedBaseUrl().toHttpUrl()
     private val client = StashHttpClient.shared.withStashOriginGuard(origin, profile.authHeadersFor(origin.toString()))
-    private val dataSource = CacheDataSource.Factory()
+    private val httpCacheDataSource = CacheDataSource.Factory()
         .setCache(StashPlayerMediaCache.get(appContext, preloadPolicy))
         .setUpstreamDataSourceFactory(OkHttpDataSource.Factory(client))
         .setCacheKeyFactory { spec -> "$cacheScope:" + sanitizedStashMediaCacheKey(spec.uri.toString()) }
         .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
+    private val dataSource = DefaultDataSource.Factory(appContext, httpCacheDataSource)
     private val loadControl = DefaultLoadControl.Builder()
         .setBufferDurationsMs(
             preloadPolicy.minBufferMs,
@@ -67,6 +72,9 @@ class StashPlayerController(
     private val handler = Handler(player.applicationLooper)
     private var pendingResume: SeekResumeGate? = null
     private var waitingForFrameSinceMs: Long? = null
+    private var activeCaptionTracks: List<StashCaptionTrack> = emptyList()
+    private var subtitlePreference: SubtitleLanguagePreference = SubtitleLanguagePreference.default
+    private var subtitleLocale: Locale = Locale.getDefault()
     val seekPlaybackConfirmed: Boolean
         get() = player.playbackState == Player.STATE_READY &&
             (waitingForFrameSinceMs == null || !player.currentTracks.isTypeSelected(C.TRACK_TYPE_VIDEO))
@@ -88,6 +96,10 @@ class StashPlayerController(
                 Player.STATE_BUFFERING -> handler.removeCallbacks(frameTimeout)
                 Player.STATE_ENDED, Player.STATE_IDLE -> cancelResume()
             }
+        }
+
+        override fun onTracksChanged(tracks: Tracks) {
+            reconcileSubtitleTrackSelection()
         }
     }
 
@@ -117,10 +129,30 @@ class StashPlayerController(
         lastError = null
         waitingForFrameSinceMs = null
         cancelResume()
+        val mountableCaptionTracks = captionTracks.filter {
+            it.url.isNotBlank() && stashCaptionMimeType(it.captionType) != null
+        }
+        activeCaptionTracks = mountableCaptionTracks
+        val preferred = resolvePreferredStashCaptionTrack(
+            tracks = mountableCaptionTracks,
+            preference = subtitlePreference,
+            locale = subtitleLocale,
+        )
+        val preferredIndex = if (preferred == null) {
+            -1
+        } else {
+            mountableCaptionTracks.indexOfFirst { it === preferred }
+        }
+        val subtitleConfigurations = mountableCaptionTracks.mapIndexedNotNull { index, track ->
+            track.toSubtitleConfigurationOrNull(
+                trackId = buildStashCaptionTrackId(index, track),
+                isPreferred = index == preferredIndex,
+            )
+        }
         val item = MediaItem.Builder()
             .setUri(uri)
             .setMimeType(mimeType)
-            .setSubtitleConfigurations(captionTracks.mapNotNull { it.toSubtitleConfigurationOrNull() })
+            .setSubtitleConfigurations(subtitleConfigurations)
             .setMediaMetadata(
                 androidx.media3.common.MediaMetadata.Builder()
                     .setTitle(title)
@@ -128,6 +160,7 @@ class StashPlayerController(
             )
             .build()
         player.setMediaItem(item)
+        reconcileSubtitleTrackSelection()
         player.setSeekParameters(SeekParameters.EXACT)
         if (startPositionMs != C.TIME_UNSET && startPositionMs > 0L) {
             player.seekTo(startPositionMs)
@@ -192,12 +225,17 @@ class StashPlayerController(
         player.playbackParameters = PlaybackParameters(coercePlayerPlaybackSpeed(speed))
     }
 
-    private fun StashCaptionTrack.toSubtitleConfigurationOrNull(): MediaItem.SubtitleConfiguration? {
+    private fun StashCaptionTrack.toSubtitleConfigurationOrNull(
+        trackId: String,
+        isPreferred: Boolean,
+    ): MediaItem.SubtitleConfiguration? {
         val mimeType = stashCaptionMimeType(captionType) ?: return null
-        val language = languageCode.trim().takeIf { it.isNotBlank() }
         return MediaItem.SubtitleConfiguration.Builder(Uri.parse(url))
+            .setId(trackId)
+            .setLabel(trackId)
             .setMimeType(mimeType)
-            .setLanguage(language)
+            .setLanguage(normalizedMediaLanguageOrNull())
+            .setSelectionFlags(if (isPreferred) C.SELECTION_FLAG_DEFAULT else 0)
             .build()
     }
 
@@ -205,11 +243,81 @@ class StashPlayerController(
         preference: SubtitleLanguagePreference,
         languageCode: String?,
     ) {
-        player.trackSelectionParameters = player.trackSelectionParameters
-            .buildUpon()
-            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, shouldDisableSubtitleTrack(preference))
-            .setPreferredTextLanguage(languageCode)
-            .build()
+        subtitlePreference = preference
+        val defaultLocale = Locale.getDefault()
+        subtitleLocale = if (
+            preference == SubtitleLanguagePreference.Auto &&
+            !languageCode.isNullOrBlank() &&
+            !languageCode.equals(defaultLocale.language, ignoreCase = true)
+        ) {
+            Locale.forLanguageTag(languageCode)
+        } else {
+            defaultLocale
+        }
+        reconcileSubtitleTrackSelection()
+    }
+
+    private fun reconcileSubtitleTrackSelection() {
+        val currentParameters = player.trackSelectionParameters
+        val updated = if (shouldDisableSubtitleTrack(subtitlePreference)) {
+            currentParameters
+                .buildUpon()
+                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+                .setPreferredTextLanguage(null)
+                .build()
+        } else {
+            val preferred = resolvePreferredStashCaptionTrack(
+                tracks = activeCaptionTracks,
+                preference = subtitlePreference,
+                locale = subtitleLocale,
+            )
+            val preferredIndex = if (preferred == null) {
+                -1
+            } else {
+                activeCaptionTracks.indexOfFirst { it === preferred }
+            }
+            val targetTrackId = if (preferred != null && preferredIndex >= 0) {
+                buildStashCaptionTrackId(preferredIndex, preferred)
+            } else {
+                null
+            }
+            val builder = currentParameters
+                .buildUpon()
+                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                .setIgnoredTextSelectionFlags(0)
+                .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+                .setPreferredTextLanguage(
+                    preferred?.normalizedMediaLanguageOrNull()
+                        ?: subtitleTrackLanguageCode(subtitlePreference, subtitleLocale),
+                )
+            if (targetTrackId != null) {
+                findSupportedTextTrackOverride(player.currentTracks, targetTrackId)?.let { override ->
+                    builder.addOverride(override)
+                }
+            }
+            builder.build()
+        }
+        if (updated != currentParameters) {
+            player.trackSelectionParameters = updated
+        }
+    }
+
+    private fun findSupportedTextTrackOverride(
+        tracks: Tracks,
+        targetTrackId: String,
+    ): TrackSelectionOverride? {
+        for (group in tracks.groups) {
+            if (group.type != C.TRACK_TYPE_TEXT) continue
+            for (trackIndex in 0 until group.length) {
+                if (!group.isTrackSupported(trackIndex)) continue
+                val format = group.getTrackFormat(trackIndex)
+                if (matchesStashCaptionTrackIdentifier(format.id, format.label, targetTrackId)) {
+                    return TrackSelectionOverride(group.mediaTrackGroup, trackIndex)
+                }
+            }
+        }
+        return null
     }
 
     fun release() {
@@ -222,10 +330,18 @@ class StashPlayerController(
 
 fun coercePlayerPlaybackSpeed(speed: Float): Float = speed.coerceIn(0.25f, 4f)
 
-fun stashCaptionMimeType(captionType: String?): String? = when (captionType?.trim()?.lowercase()) {
-    "vtt" -> MimeTypes.TEXT_VTT
-    "srt" -> MimeTypes.APPLICATION_SUBRIP
-    else -> null
+fun stashCaptionMimeType(captionType: String?): String? =
+    captionType?.trim()?.takeIf { it.isNotEmpty() }?.let { MimeTypes.TEXT_VTT }
+
+fun matchesStashCaptionTrackIdentifier(
+    formatId: String?,
+    formatLabel: String?,
+    targetTrackId: String,
+): Boolean {
+    if (targetTrackId.isBlank()) return false
+    return formatId == targetTrackId ||
+        formatId?.endsWith(":$targetTrackId") == true ||
+        formatLabel == targetTrackId
 }
 
 @OptIn(UnstableApi::class)
