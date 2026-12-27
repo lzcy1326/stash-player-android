@@ -77,6 +77,8 @@ import gomeng.dev.stashplayer.core.model.SimilarSceneRecommendation
 import gomeng.dev.stashplayer.core.model.SimilarVideosRecommendationSource
 import gomeng.dev.stashplayer.core.network.GraphQlStashStreamResolver
 import gomeng.dev.stashplayer.core.network.ResolvedStashStreamCandidate
+import gomeng.dev.stashplayer.core.network.StashCaptionPrefetcher
+import gomeng.dev.stashplayer.core.network.StashCaptionTrack
 import gomeng.dev.stashplayer.core.network.StashGraphQlClient
 import gomeng.dev.stashplayer.core.network.StashJobStatus
 import gomeng.dev.stashplayer.core.network.StashServerProfile
@@ -190,6 +192,7 @@ import gomeng.dev.stashplayer.core.player.markSimilarRecommendationsRequestStart
 import gomeng.dev.stashplayer.core.player.nextPlayerMediaSessionId
 import gomeng.dev.stashplayer.core.player.playerPlaybackOrientationHudText
 import gomeng.dev.stashplayer.core.player.togglePlayerLockState
+import gomeng.dev.stashplayer.core.player.shouldDisableSubtitleTrack
 import gomeng.dev.stashplayer.core.player.subtitleTrackLanguageCode
 import gomeng.dev.stashplayer.core.player.toPlayerSceneCardModel
 import gomeng.dev.stashplayer.core.ui.components.SceneBulkDeleteConfirmationDialog
@@ -649,6 +652,12 @@ private fun RealPlayerRoute(
     var sideControlOverlayVisible by remember { mutableStateOf(false) }
     var sideControlOverlayDragging by remember { mutableStateOf(false) }
     var subtitleCueText by remember(stream) { mutableStateOf<String?>(null) }
+    val latestSubtitleLanguage by rememberUpdatedState(subtitleLanguage)
+    var prefetchedCaptionTracks by remember(stream, profile) {
+        mutableStateOf<List<StashCaptionTrack>?>(
+            if (stream.captionTracks.isEmpty()) emptyList() else null,
+        )
+    }
     val seekPreview = seekPreviewState.preview
     val pictureInPictureActive by StashPictureInPictureController.active.collectAsState(
         initial = activity?.isInPictureInPictureMode == true,
@@ -949,6 +958,9 @@ private fun RealPlayerRoute(
             preference = subtitleLanguage,
             languageCode = subtitleTrackLanguageCode(subtitleLanguage),
         )
+        if (shouldDisableSubtitleTrack(subtitleLanguage)) {
+            subtitleCueText = null
+        }
     }
 
     LaunchedEffect(backgroundPlaybackEnabled) {
@@ -971,6 +983,19 @@ private fun RealPlayerRoute(
 
     LaunchedEffect(stream) {
         resumeSaveState = PlayerResumeSyncPolicy.resetSeekThrottleForStreamRefresh(resumeSaveState)
+    }
+
+    LaunchedEffect(stream, profile) {
+        if (stream.captionTracks.isEmpty()) {
+            prefetchedCaptionTracks = emptyList()
+            return@LaunchedEffect
+        }
+        prefetchedCaptionTracks = StashCaptionPrefetcher.prefetch(
+            context = context.applicationContext,
+            profile = profile,
+            sceneId = stream.sceneId,
+            tracks = stream.captionTracks,
+        )
     }
 
     val similarRecommendationsLoadEligible = fullscreenInfoPolicy.watchPageDetailsEnabled
@@ -1051,12 +1076,14 @@ private fun RealPlayerRoute(
         controller.clearLastError()
         playbackStatus = PlayerPlaybackUiStatus.Loading
         playbackErrorText = null
+        subtitleCueText = null
         seekPreviewState = seekPreviewState.copy(pendingSeekTargetMs = null, pendingSeekStartedAtMs = 0L)
         controller.prepare(
             uri = activeCandidate.uri,
             title = stream.title,
             startPositionMs = startPositionMs.coerceAtLeast(0L),
             playWhenReady = true,
+            captionTracks = prefetchedCaptionTracks.orEmpty(),
         )
     }
 
@@ -1128,6 +1155,10 @@ private fun RealPlayerRoute(
             }
 
             override fun onCues(cueGroup: CueGroup) {
+                if (shouldDisableSubtitleTrack(latestSubtitleLanguage)) {
+                    subtitleCueText = null
+                    return
+                }
                 subtitleCueText = cueGroup.cues
                     .mapNotNull { cue -> cue.text?.toString()?.trim()?.takeIf { it.isNotBlank() } }
                     .joinToString("\n")
@@ -1171,7 +1202,8 @@ private fun RealPlayerRoute(
         }
     }
 
-    LaunchedEffect(activeCandidateKey, prepareRequestKey, resumeStartPositionMs) {
+    LaunchedEffect(activeCandidateKey, prepareRequestKey, resumeStartPositionMs, prefetchedCaptionTracks) {
+        val captionTracks = prefetchedCaptionTracks ?: return@LaunchedEffect
         val startPositionMs = PlayerStreamSelectionController.resolvePrepareStartPosition(
             reprepareStartPositionMs = reprepareStartPositionMs,
             playbackPrepared = playbackPrepared,
@@ -1180,13 +1212,14 @@ private fun RealPlayerRoute(
         ) ?: return@LaunchedEffect
         playbackStatus = PlayerPlaybackUiStatus.Loading
         playbackErrorText = null
+        subtitleCueText = null
         controller.clearLastError()
         controller.prepare(
             uri = activeCandidate.uri,
             title = stream.title,
             startPositionMs = startPositionMs,
             playWhenReady = true,
-            captionTracks = stream.captionTracks,
+            captionTracks = captionTracks,
         )
         playbackPrepared = true
         reprepareStartPositionMs = null

@@ -103,7 +103,7 @@ internal class ShortsPlaybackControllerPool(
                 title = stream.title,
                 startPositionMs = 0L,
                 playWhenReady = play,
-                captionTracks = stream.captionTracks,
+                captionTracks = emptyList(),
             )
             val playback = ShortsPreparedPlayback(
                 sceneId = scene.id,
