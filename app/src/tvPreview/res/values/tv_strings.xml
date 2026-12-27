@@ -74,6 +74,10 @@
     <string name="tv_aspect_fit">Aspect: Fit</string>
     <string name="tv_aspect_stretch">Aspect: Stretch</string>
     <string name="tv_aspect_crop">Aspect: Crop</string>
+    <string name="tv_subtitle_auto">Subtitles: Auto</string>
+    <string name="tv_subtitle_chinese">Subtitles: Chinese</string>
+    <string name="tv_subtitle_off">Subtitles: Off</string>
+    <string name="tv_subtitle_other">Subtitles: %1$s</string>
     <string name="tv_resume_enabled_on">Resume playback: On</string>
     <string name="tv_resume_enabled_off">Resume playback: Off</string>
     <string name="tv_intro_skip_value">Skip intro: %1$d s (0 s turns off; resume takes priority)</string>

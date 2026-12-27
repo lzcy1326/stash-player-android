@@ -42,6 +42,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,11 +63,14 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.text.CueGroup
 import coil.ImageLoader
 import gomeng.dev.stashplayer.R
 import gomeng.dev.stashplayer.core.model.SceneCardModel
 import gomeng.dev.stashplayer.core.network.GraphQlStashStreamResolver
 import gomeng.dev.stashplayer.core.network.ResolvedStashStreamCandidate
+import gomeng.dev.stashplayer.core.network.StashCaptionPrefetcher
+import gomeng.dev.stashplayer.core.network.StashCaptionTrack
 import gomeng.dev.stashplayer.core.network.StashGraphQlClient
 import gomeng.dev.stashplayer.core.network.StashHttpClient
 import gomeng.dev.stashplayer.core.network.StashServerProfile
@@ -89,7 +93,10 @@ import gomeng.dev.stashplayer.core.player.nextTvScrubTarget
 import gomeng.dev.stashplayer.core.player.resolvePlayerOpeningPositionMs
 import gomeng.dev.stashplayer.core.player.resolvePlayerResumeActivitySavePayload
 import gomeng.dev.stashplayer.core.player.resolveTvAutoAdvanceStartPlan
+import gomeng.dev.stashplayer.core.player.shouldDisableSubtitleTrack
+import gomeng.dev.stashplayer.core.player.subtitleTrackLanguageCode
 import gomeng.dev.stashplayer.core.player.tvSeekStepMs
+import gomeng.dev.stashplayer.feature.player.PlayerSubtitleOverlay
 import gomeng.dev.stashplayer.feature.player.PlayerSurface
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -127,6 +134,19 @@ internal fun TvPlayer(
     val playbackEndAction by settingsRepository.playbackEndAction.collectAsState(
         initial = StashSettingsRepository.DEFAULT_PLAYBACK_END_ACTION,
     )
+    val subtitleLanguage by settingsRepository.subtitleLanguage.collectAsState(
+        initial = StashSettingsRepository.DEFAULT_SUBTITLE_LANGUAGE,
+    )
+    val subtitleFontScale by settingsRepository.subtitleFontScale.collectAsState(
+        initial = StashSettingsRepository.DEFAULT_SUBTITLE_FONT_SCALE,
+    )
+    val subtitlePosition by settingsRepository.subtitlePosition.collectAsState(
+        initial = StashSettingsRepository.DEFAULT_SUBTITLE_POSITION,
+    )
+    val subtitleTextAlignment by settingsRepository.subtitleTextAlignment.collectAsState(
+        initial = StashSettingsRepository.DEFAULT_SUBTITLE_TEXT_ALIGNMENT,
+    )
+    val latestSubtitleLanguage by rememberUpdatedState(subtitleLanguage)
     val controller = remember(scene.id, profile) { StashPlayerController(context, profile) }
     val player = controller.player
     val scope = rememberCoroutineScope()
@@ -139,6 +159,8 @@ internal fun TvPlayer(
     val speedOptionFocuses = remember { List(PLAYER_PLAYBACK_SPEED_OPTIONS.size) { FocusRequester() } }
     var stream by remember { mutableStateOf<StashStream?>(null) }
     var candidate by remember { mutableStateOf<ResolvedStashStreamCandidate?>(null) }
+    var prefetchedCaptions by remember(scene.id) { mutableStateOf<List<StashCaptionTrack>>(emptyList()) }
+    var subtitleCueText by remember(scene.id) { mutableStateOf<String?>(null) }
     var controlsVisible by remember { mutableStateOf(false) }
     var speedMenuOpen by remember { mutableStateOf(false) }
     var wasSpeedMenuOpen by remember { mutableStateOf(false) }
@@ -216,8 +238,10 @@ internal fun TvPlayer(
         source: ResolvedStashStreamCandidate?,
         startMs: Long,
         autoplay: Boolean = true,
+        captions: List<StashCaptionTrack> = prefetchedCaptions,
     ) {
         playbackError = null
+        subtitleCueText = null
         ready = false
         candidate = source
         position = startMs
@@ -227,6 +251,7 @@ internal fun TvPlayer(
             title = media.title,
             startPositionMs = startMs,
             playWhenReady = autoplay && lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED),
+            captionTracks = captions,
             mimeType = if (source?.isHlsManifest ?: media.sourceIsHlsManifest) MimeTypes.APPLICATION_M3U8 else null,
         )
     }
@@ -313,6 +338,16 @@ internal fun TvPlayer(
         lastControlInteractionAt = SystemClock.uptimeMillis()
     }
 
+    LaunchedEffect(controller, subtitleLanguage) {
+        controller.applySubtitleLanguagePreference(
+            preference = subtitleLanguage,
+            languageCode = subtitleTrackLanguageCode(subtitleLanguage),
+        )
+        if (shouldDisableSubtitleTrack(subtitleLanguage)) {
+            subtitleCueText = null
+        }
+    }
+
     LaunchedEffect(request, resumePlaybackEnabled, introSkipSeconds) {
         val resumeEnabled = resumePlaybackEnabled ?: return@LaunchedEffect
         val skipSeconds = introSkipSeconds ?: return@LaunchedEffect
@@ -322,6 +357,13 @@ internal fun TvPlayer(
         try {
             val media = GraphQlStashStreamResolver(client, profile).resolve(scene.id)
             stream = media
+            val localCaptions = StashCaptionPrefetcher.prefetch(
+                context = context.applicationContext,
+                profile = profile,
+                sceneId = media.sceneId,
+                tracks = media.captionTracks,
+            )
+            prefetchedCaptions = localCaptions
             val startMs = resolveTvAutoAdvanceStartPlan(
                 rawStartPositionMs = media.startPositionMs,
                 durationSeconds = media.durationSeconds,
@@ -329,7 +371,7 @@ internal fun TvPlayer(
                 introSkipSeconds = skipSeconds,
                 forceStartFromBeginning = startFromBeginning,
             ).startPositionMs
-            prepare(media, null, startMs)
+            prepare(media, null, startMs, captions = localCaptions)
         } catch (failure: CancellationException) {
             throw failure
         } catch (_: Exception) {
@@ -355,6 +397,17 @@ internal fun TvPlayer(
             override fun onPlayerError(error: PlaybackException) {
                 cancelScrub(resume = false)
                 playbackError = error.errorCodeName
+            }
+
+            override fun onCues(cueGroup: CueGroup) {
+                if (shouldDisableSubtitleTrack(latestSubtitleLanguage)) {
+                    subtitleCueText = null
+                    return
+                }
+                subtitleCueText = cueGroup.cues
+                    .mapNotNull { cue -> cue.text?.toString()?.trim()?.takeIf { it.isNotBlank() } }
+                    .joinToString("\n")
+                    .takeIf { it.isNotBlank() }
             }
         }
         player.addListener(listener)
@@ -620,6 +673,16 @@ internal fun TvPlayer(
         },
     ) {
         PlayerSurface(controller, aspectRatioMode, Modifier.fillMaxSize())
+        if (previewTarget == null && !hasError && !closing) {
+            PlayerSubtitleOverlay(
+                cueText = subtitleCueText,
+                fontScale = subtitleFontScale,
+                position = subtitlePosition,
+                alignment = subtitleTextAlignment,
+                baseFontSizeSp = 22f,
+                bottomPadding = if (showControls) 136.dp else 48.dp,
+            )
+        }
         if (!showControls && autoAdvancePrompt == null) {
             Box(Modifier.fillMaxSize().focusRequester(surfaceFocus).focusable())
             if (loadedOnce && showHint) {

@@ -31,6 +31,8 @@ import gomeng.dev.stashplayer.R
 import gomeng.dev.stashplayer.core.network.StashSettingsRepository
 import gomeng.dev.stashplayer.core.player.AspectRatioMode
 import gomeng.dev.stashplayer.core.player.PlaybackEndAction
+import gomeng.dev.stashplayer.core.player.SubtitleLanguagePreference
+import gomeng.dev.stashplayer.core.player.nextTvSubtitleLanguagePreference
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -52,6 +54,9 @@ internal fun TvPlaybackSettings(
     val playbackEndAction by repository.playbackEndAction.collectAsState(
         initial = StashSettingsRepository.DEFAULT_PLAYBACK_END_ACTION,
     )
+    val subtitleLanguage by repository.subtitleLanguage.collectAsState(
+        initial = StashSettingsRepository.DEFAULT_SUBTITLE_LANGUAGE,
+    )
     val scope = rememberCoroutineScope()
     val firstFocus = remember { FocusRequester() }
 
@@ -69,6 +74,32 @@ internal fun TvPlaybackSettings(
             PlaybackEndAction.PlayNext -> R.string.tv_playback_end_next
         },
     )
+
+    val subtitleLabel = when (subtitleLanguage) {
+        SubtitleLanguagePreference.Auto -> stringResource(R.string.tv_subtitle_auto)
+        SubtitleLanguagePreference.Chinese -> stringResource(R.string.tv_subtitle_chinese)
+        SubtitleLanguagePreference.Off -> stringResource(R.string.tv_subtitle_off)
+        SubtitleLanguagePreference.Korean -> stringResource(
+            R.string.tv_subtitle_other,
+            stringResource(R.string.settings_subtitle_language_korean_label),
+        )
+        SubtitleLanguagePreference.English -> stringResource(
+            R.string.tv_subtitle_other,
+            stringResource(R.string.settings_subtitle_language_english_label),
+        )
+        SubtitleLanguagePreference.Japanese -> stringResource(
+            R.string.tv_subtitle_other,
+            stringResource(R.string.settings_subtitle_language_japanese_label),
+        )
+        SubtitleLanguagePreference.Russian -> stringResource(
+            R.string.tv_subtitle_other,
+            stringResource(R.string.settings_subtitle_language_russian_label),
+        )
+        SubtitleLanguagePreference.Spanish -> stringResource(
+            R.string.tv_subtitle_other,
+            stringResource(R.string.settings_subtitle_language_spanish_label),
+        )
+    }
 
     Surface(
         modifier = modifier
@@ -144,6 +175,16 @@ internal fun TvPlaybackSettings(
                     },
                 ),
                 onClick = onCycleAspectRatio,
+                translucent = true,
+            )
+
+            TvButton(
+                label = subtitleLabel,
+                onClick = {
+                    scope.launch {
+                        repository.setSubtitleLanguage(nextTvSubtitleLanguagePreference(subtitleLanguage))
+                    }
+                },
                 translucent = true,
             )
 
