@@ -45,4 +45,31 @@ class PlayerPresentationRouteStateTest {
             ),
         )
     }
+
+    @Test
+    fun settledWatchPageOverlayHasZeroVerticalTranslation() {
+        val motion = buildPlayerPresentationMotionState(
+            transitionProgress = 0f,
+            maxWatchPageContentTranslationYPx = 360f,
+        )
+        assertTrue(motion.fullscreenChromeTranslationYPx > 0f)
+        assertEquals(
+            0f,
+            resolvePlayerPresentationOverlayTranslationYPx(
+                motionState = motion,
+                fullscreenPlayerActive = false,
+                presentationDragActive = false,
+            ),
+            0.001f,
+        )
+        assertEquals(
+            motion.fullscreenChromeTranslationYPx,
+            resolvePlayerPresentationOverlayTranslationYPx(
+                motionState = motion,
+                fullscreenPlayerActive = false,
+                presentationDragActive = true,
+            ),
+            0.001f,
+        )
+    }
 }

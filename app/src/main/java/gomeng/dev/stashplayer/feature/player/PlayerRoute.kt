@@ -175,6 +175,7 @@ import gomeng.dev.stashplayer.core.player.PlayerWatchPageController
 import gomeng.dev.stashplayer.core.player.StashTagResourceGenerationTerminalAction
 import gomeng.dev.stashplayer.core.player.resolvePlayerPlaylistDrawerPresentationPolicy
 import gomeng.dev.stashplayer.core.player.resolvePlayerPresentationOverlayAlpha
+import gomeng.dev.stashplayer.core.player.resolvePlayerPresentationOverlayTranslationYPx
 import gomeng.dev.stashplayer.core.player.resolvePlayerOpeningPositionMs
 import gomeng.dev.stashplayer.core.player.resolvePlayerResumeStartPositionMs
 import gomeng.dev.stashplayer.core.player.sanitizePlaybackErrorText
@@ -2290,7 +2291,11 @@ private fun RealPlayerRoute(
                             fullscreenPlayerActive = fullscreenPlayerActive,
                             presentationDragActive = presentationTransitionActive,
                         )
-                        translationY = presentationMotionState.fullscreenChromeTranslationYPx
+                        translationY = resolvePlayerPresentationOverlayTranslationYPx(
+                            motionState = presentationMotionState,
+                            fullscreenPlayerActive = fullscreenPlayerActive,
+                            presentationDragActive = presentationTransitionActive,
+                        )
                     },
             )
         }

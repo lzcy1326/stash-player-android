@@ -423,6 +423,16 @@ fun resolvePlayerPresentationOverlayAlpha(
     1f
 }
 
+fun resolvePlayerPresentationOverlayTranslationYPx(
+    motionState: PlayerPresentationMotionState,
+    fullscreenPlayerActive: Boolean,
+    presentationDragActive: Boolean,
+): Float = if (fullscreenPlayerActive || presentationDragActive) {
+    motionState.fullscreenChromeTranslationYPx
+} else {
+    0f
+}
+
 fun resolvePlayerPresentationDisplayProgress(
     animationProgress: Float,
     dragProgress: Float?,
