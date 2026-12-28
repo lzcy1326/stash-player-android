@@ -1,18 +1,18 @@
 {
   "phone": {
-    "versionName": "1.15.2-lzcy1.7.2",
-    "versionCode": 67010702,
-    "apkUrl": "https://github.com/lzcy1326/stash-player-android/releases/download/phone-v1.15.2-lzcy1.7.2/StashPlayer-Mobile-1.15.2-lzcy1.7.2.apk",
-    "releaseUrl": "https://github.com/lzcy1326/stash-player-android/releases/tag/phone-v1.15.2-lzcy1.7.2",
-    "sha256": "8f808dec52d3fe40489aaf480d4209bcf2b38b4d3cb1b5a13a38c59a2038bfc9",
-    "notes": "同步上游 v1.15.2：修复观看时长重复累计、改进续播与播放次数同步、按服务器与账号隔离本地数据、限制播放凭据同源发送并排除备份；同时优化同域名 DNS 为内网 IPv4 优先，外网仍优先公网 IPv6。"
+    "versionName": "1.15.2-lzcy1.8.0",
+    "versionCode": 67010800,
+    "apkUrl": "https://github.com/lzcy1326/stash-player-android/releases/download/phone-v1.15.2-lzcy1.8.0/StashPlayer-Mobile-1.15.2-lzcy1.8.0.apk",
+    "releaseUrl": "https://github.com/lzcy1326/stash-player-android/releases/tag/phone-v1.15.2-lzcy1.8.0",
+    "sha256": "55956a517fd291d2c6751e7dda955016e5ffb856ce34bbac8f6c7d49a2b5883a",
+    "notes": "完整支持 Stash Web 端外挂字幕（含中文优先与无语言后缀兜底、预拉取校验隔离坏字幕与陈旧缓存）；移除灰色底框改为白字黑描边投影并按实测控制栏高度动态避让进度条；将字幕语言、大小、位置与对齐迁入播放设置实时生效；修复竖屏顶部亮边，首页大卡片支持整卡点击播放并移除不可点继续播放胶囊。"
   },
   "tv": {
-    "versionName": "1.15.2-lzcy1.7.3",
-    "versionCode": 67010703,
-    "apkUrl": "https://github.com/lzcy1326/stash-player-android/releases/download/tv-v1.15.2-lzcy1.7.3/StashPlayer-TV-1.15.2-lzcy1.7.3.apk",
-    "releaseUrl": "https://github.com/lzcy1326/stash-player-android/releases/tag/tv-v1.15.2-lzcy1.7.3",
-    "sha256": "c1ffd2ecdac01846e224304416a9f2bea6d04d247bf04b790c3f5de5f78157f5",
-    "notes": "同步上游 v1.15.2 共享代码与按服务器/账号数据隔离（临时配对独立隔离不抢占旧记录），接入同源凭据守卫与跳转首帧确认；同时优化同域名 DNS 为内网 IPv4 优先，外网仍优先公网 IPv6。"
+    "versionName": "1.15.2-lzcy1.8.0",
+    "versionCode": 67010800,
+    "apkUrl": "https://github.com/lzcy1326/stash-player-android/releases/download/tv-v1.15.2-lzcy1.8.0/StashPlayer-TV-1.15.2-lzcy1.8.0.apk",
+    "releaseUrl": "https://github.com/lzcy1326/stash-player-android/releases/tag/tv-v1.15.2-lzcy1.8.0",
+    "sha256": "fc45f89fb1ea2f8055137fafdec0423c32da38f50c579cd1df1389da46a0b10c",
+    "notes": "电视端完整接入 Stash 外挂字幕（预拉取校验落盘隔离坏字幕与陈旧缓存、自动按系统语言→中文→首轨选轨）；采用无灰色底框白字黑描边投影与 22sp 客厅字号，动态避让底部控制栏与开播提示条并在快进预览时自动隐藏；右侧播放设置抽屉内置完整遥控器字幕语言、大小、位置与对齐配置，边看边调实时生效。"
   }
 }
