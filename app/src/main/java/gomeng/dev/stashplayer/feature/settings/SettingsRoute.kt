@@ -259,10 +259,6 @@ object PlaybackSettingsCopy {
         PictureInPictureSettingCopy.title,
         ShortsMaxDurationSettingCopy.title,
         ShortsRecommendationResetSettingCopy.title,
-        SubtitleLanguageSettingCopy.title,
-        SubtitleFontScaleSettingCopy.title,
-        SubtitlePositionSettingCopy.title,
-        SubtitleTextAlignmentSettingCopy.title,
     )
 }
 
@@ -1228,18 +1224,6 @@ private fun PlaybackSettingsContent() {
     val shortsMaxDurationSeconds by repository.shortsMaxDurationSeconds.collectAsState(
         initial = StashSettingsRepository.DEFAULT_SHORTS_MAX_DURATION_SECONDS,
     )
-    val subtitleLanguage by repository.subtitleLanguage.collectAsState(
-        initial = StashSettingsRepository.DEFAULT_SUBTITLE_LANGUAGE,
-    )
-    val subtitleFontScale by repository.subtitleFontScale.collectAsState(
-        initial = StashSettingsRepository.DEFAULT_SUBTITLE_FONT_SCALE,
-    )
-    val subtitlePosition by repository.subtitlePosition.collectAsState(
-        initial = StashSettingsRepository.DEFAULT_SUBTITLE_POSITION,
-    )
-    val subtitleTextAlignment by repository.subtitleTextAlignment.collectAsState(
-        initial = StashSettingsRepository.DEFAULT_SUBTITLE_TEXT_ALIGNMENT,
-    )
     val coroutineScope = rememberCoroutineScope()
     var showShortsResetDialog by remember { mutableStateOf(false) }
     var shortsResetFeedback by remember { mutableStateOf<Int?>(null) }
@@ -1381,69 +1365,6 @@ private fun PlaybackSettingsContent() {
                 }
             },
         )
-    }
-
-    SettingsRadioGroupCard(
-        title = SubtitleLanguageSettingCopy.title,
-        description = SubtitleLanguageSettingCopy.description,
-    ) {
-        SubtitleLanguageSettingCopy.options.forEach { option ->
-            SettingsRadioRow(
-                selected = subtitleLanguage == option.language,
-                label = option.label,
-                description = option.description,
-                onClick = {
-                    coroutineScope.launch {
-                        repository.setSubtitleLanguage(option.language)
-                    }
-                },
-            )
-        }
-    }
-
-    SettingsSubtitleFontScaleSliderCard(
-        fontScale = subtitleFontScale,
-        onFontScaleChange = { scale ->
-            coroutineScope.launch {
-                repository.setSubtitleFontScale(scale)
-            }
-        },
-    )
-
-    SettingsRadioGroupCard(
-        title = SubtitlePositionSettingCopy.title,
-        description = SubtitlePositionSettingCopy.description,
-    ) {
-        SubtitlePositionSettingCopy.options.forEach { option ->
-            SettingsRadioRow(
-                selected = subtitlePosition == option.position,
-                label = option.label,
-                description = option.description,
-                onClick = {
-                    coroutineScope.launch {
-                        repository.setSubtitlePosition(option.position)
-                    }
-                },
-            )
-        }
-    }
-
-    SettingsRadioGroupCard(
-        title = SubtitleTextAlignmentSettingCopy.title,
-        description = SubtitleTextAlignmentSettingCopy.description,
-    ) {
-        SubtitleTextAlignmentSettingCopy.options.forEach { option ->
-            SettingsRadioRow(
-                selected = subtitleTextAlignment == option.alignment,
-                label = option.label,
-                description = option.description,
-                onClick = {
-                    coroutineScope.launch {
-                        repository.setSubtitleTextAlignment(option.alignment)
-                    }
-                },
-            )
-        }
     }
 }
 
@@ -1750,66 +1671,6 @@ private fun SettingsUiScaleSliderCard(
                 },
                 valueRange = UiScaleSettingCopy.sliderValueRange,
                 steps = UiScaleSettingCopy.sliderSteps,
-            )
-        }
-    }
-}
-
-@Composable
-private fun SettingsSubtitleFontScaleSliderCard(
-    fontScale: Float,
-    onFontScaleChange: (Float) -> Unit,
-) {
-    var sliderValue by remember { mutableFloatStateOf(coerceSubtitleFontScale(fontScale)) }
-
-    LaunchedEffect(fontScale) {
-        sliderValue = coerceSubtitleFontScale(fontScale)
-    }
-
-    val previewPercent = (coerceSubtitleFontScale(sliderValue) * 100).roundToInt()
-
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    stringResource(SubtitleFontScaleSettingCopy.title),
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                if (coerceSubtitleFontScale(fontScale) != SUBTITLE_FONT_SCALE_DEFAULT) {
-                    TextButton(
-                        onClick = {
-                            sliderValue = SUBTITLE_FONT_SCALE_DEFAULT
-                            onFontScaleChange(SUBTITLE_FONT_SCALE_DEFAULT)
-                        },
-                    ) {
-                        Text(stringResource(SubtitleFontScaleSettingCopy.resetButton))
-                    }
-                }
-            }
-            Text(
-                stringResource(R.string.settings_subtitle_font_scale_value_format, previewPercent),
-                style = MaterialTheme.typography.bodyLarge,
-            )
-            Slider(
-                value = sliderValue,
-                onValueChange = { sliderValue = coerceSubtitleFontScale(it) },
-                onValueChangeFinished = {
-                    val selectedScale = coerceSubtitleFontScale(sliderValue)
-                    sliderValue = selectedScale
-                    if (selectedScale != coerceSubtitleFontScale(fontScale)) {
-                        onFontScaleChange(selectedScale)
-                    }
-                },
-                valueRange = SUBTITLE_FONT_SCALE_MIN..SUBTITLE_FONT_SCALE_MAX,
-                steps = 4,
             )
         }
     }

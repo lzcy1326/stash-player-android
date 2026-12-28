@@ -1970,6 +1970,10 @@ private fun RealPlayerRoute(
         isLandscape = isLandscape,
         introSkipSeconds = introSkipSeconds,
         aspectRatioMode = aspectRatioMode,
+        subtitleLanguage = subtitleLanguage,
+        subtitleFontScale = subtitleFontScale,
+        subtitlePosition = subtitlePosition,
+        subtitleTextAlignment = subtitleTextAlignment,
         hudText = hudText,
         seekPreview = seekPreview,
         playbackStatus = playbackStatus,
@@ -2107,6 +2111,34 @@ private fun RealPlayerRoute(
             controlsVisible = true
             aspectRatioMode = mode
             hudText = playerAspectRatioHudText(mode)
+        },
+        onSelectSubtitleLanguage = { language ->
+            markPlayerInteraction()
+            controlsVisible = true
+            scope.launch {
+                settingsRepository.setSubtitleLanguage(language)
+            }
+        },
+        onSelectSubtitleFontScale = { scale ->
+            markPlayerInteraction()
+            controlsVisible = true
+            scope.launch {
+                settingsRepository.setSubtitleFontScale(scale)
+            }
+        },
+        onSelectSubtitlePosition = { position ->
+            markPlayerInteraction()
+            controlsVisible = true
+            scope.launch {
+                settingsRepository.setSubtitlePosition(position)
+            }
+        },
+        onSelectSubtitleTextAlignment = { alignment ->
+            markPlayerInteraction()
+            controlsVisible = true
+            scope.launch {
+                settingsRepository.setSubtitleTextAlignment(alignment)
+            }
         },
         onSelectShuffleEnabled = { enabled ->
             markPlayerInteraction()

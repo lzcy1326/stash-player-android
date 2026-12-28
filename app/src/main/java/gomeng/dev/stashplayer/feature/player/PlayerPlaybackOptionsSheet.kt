@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -13,30 +14,47 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import gomeng.dev.stashplayer.R
 import gomeng.dev.stashplayer.core.player.AspectRatioMode
 import gomeng.dev.stashplayer.core.player.PlaybackOrientationMode
 import gomeng.dev.stashplayer.core.player.PlayerSeparatedPlaybackOptionSheet
 import gomeng.dev.stashplayer.core.player.PlayerStreamPreferenceOption
 import gomeng.dev.stashplayer.core.player.PlayerStreamSourceOption
+import gomeng.dev.stashplayer.core.player.SUBTITLE_FONT_SCALE_DEFAULT
+import gomeng.dev.stashplayer.core.player.SUBTITLE_FONT_SCALE_MAX
+import gomeng.dev.stashplayer.core.player.SUBTITLE_FONT_SCALE_MIN
+import gomeng.dev.stashplayer.core.player.SubtitleLanguagePreference
+import gomeng.dev.stashplayer.core.player.SubtitlePosition
+import gomeng.dev.stashplayer.core.player.SubtitleTextAlignment
 import gomeng.dev.stashplayer.core.player.buildPlayerAspectRatioQuickOptions
 import gomeng.dev.stashplayer.core.player.buildPlayerPlaybackSpeedQuickOptions
 import gomeng.dev.stashplayer.core.player.canChoosePlayerStreamSource
+import gomeng.dev.stashplayer.core.player.coerceSubtitleFontScale
 import gomeng.dev.stashplayer.core.player.playerAspectRatioLabel
 import gomeng.dev.stashplayer.core.player.playerPlaybackMenuMaxHeightDp
 import gomeng.dev.stashplayer.core.player.playerPlaybackModeLabel
 import gomeng.dev.stashplayer.core.player.playerPlaybackSpeedLabel
 import gomeng.dev.stashplayer.core.player.playerSeparatedPlaybackOptionSheetTitle
+import gomeng.dev.stashplayer.core.player.snapSubtitleFontScale
 import gomeng.dev.stashplayer.core.ui.designsystem.StashActionPill
 import gomeng.dev.stashplayer.core.ui.designsystem.StashBottomSheetContainer
 import gomeng.dev.stashplayer.core.ui.designsystem.StashSheetHeader
 import gomeng.dev.stashplayer.core.ui.designsystem.StashSheetOptionRow
-import gomeng.dev.stashplayer.R
 import gomeng.dev.stashplayer.core.ui.i18n.stashString
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -59,6 +77,14 @@ fun PlayerPlaybackOptionsSheet(
     onSelectAspectRatioMode: (AspectRatioMode) -> Unit,
     onSelectPlaybackOrientationMode: (PlaybackOrientationMode) -> Unit,
     onSelectShuffleEnabled: (Boolean) -> Unit,
+    subtitleLanguage: SubtitleLanguagePreference = SubtitleLanguagePreference.default,
+    subtitleFontScale: Float = SUBTITLE_FONT_SCALE_DEFAULT,
+    subtitlePosition: SubtitlePosition = SubtitlePosition.default,
+    subtitleTextAlignment: SubtitleTextAlignment = SubtitleTextAlignment.default,
+    onSelectSubtitleLanguage: (SubtitleLanguagePreference) -> Unit = {},
+    onSelectSubtitleFontScale: (Float) -> Unit = {},
+    onSelectSubtitlePosition: (SubtitlePosition) -> Unit = {},
+    onSelectSubtitleTextAlignment: (SubtitleTextAlignment) -> Unit = {},
 ) {
     val optionsScrollState = rememberScrollState()
     val sheetSubtitle = when (sheet) {
@@ -114,6 +140,16 @@ fun PlayerPlaybackOptionsSheet(
                             selected = introSkipSeconds > 0,
                             contentDescription = stashString(R.string.player_intro_skip_button, introSkipSeconds),
                             onClick = onOpenIntroSkip,
+                        )
+                        PlayerSubtitleSettingsSection(
+                            subtitleLanguage = subtitleLanguage,
+                            subtitleFontScale = subtitleFontScale,
+                            subtitlePosition = subtitlePosition,
+                            subtitleTextAlignment = subtitleTextAlignment,
+                            onSelectSubtitleLanguage = onSelectSubtitleLanguage,
+                            onSelectSubtitleFontScale = onSelectSubtitleFontScale,
+                            onSelectSubtitlePosition = onSelectSubtitlePosition,
+                            onSelectSubtitleTextAlignment = onSelectSubtitleTextAlignment,
                         )
                         Text(stashString(R.string.player_stream_section), style = MaterialTheme.typography.titleMedium)
                         streamPreferenceOptions.forEach { option ->
@@ -182,6 +218,114 @@ fun PlayerPlaybackOptionsSheet(
                     }
                 }
             }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PlayerSubtitleSettingsSection(
+    subtitleLanguage: SubtitleLanguagePreference,
+    subtitleFontScale: Float,
+    subtitlePosition: SubtitlePosition,
+    subtitleTextAlignment: SubtitleTextAlignment,
+    onSelectSubtitleLanguage: (SubtitleLanguagePreference) -> Unit,
+    onSelectSubtitleFontScale: (Float) -> Unit,
+    onSelectSubtitlePosition: (SubtitlePosition) -> Unit,
+    onSelectSubtitleTextAlignment: (SubtitleTextAlignment) -> Unit,
+) {
+    var sliderValue by remember { mutableFloatStateOf(coerceSubtitleFontScale(subtitleFontScale)) }
+    LaunchedEffect(subtitleFontScale) {
+        sliderValue = coerceSubtitleFontScale(subtitleFontScale)
+    }
+    val previewPercent = (coerceSubtitleFontScale(sliderValue) * 100f).roundToInt()
+
+    Text(stashString(R.string.settings_subtitle_language_title), style = MaterialTheme.typography.titleMedium)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(
+            SubtitleLanguagePreference.Auto to R.string.settings_subtitle_language_auto_label,
+            SubtitleLanguagePreference.Chinese to R.string.settings_subtitle_language_chinese_label,
+            SubtitleLanguagePreference.Off to R.string.settings_subtitle_language_off_label,
+            SubtitleLanguagePreference.English to R.string.settings_subtitle_language_english_label,
+            SubtitleLanguagePreference.Japanese to R.string.settings_subtitle_language_japanese_label,
+            SubtitleLanguagePreference.Korean to R.string.settings_subtitle_language_korean_label,
+            SubtitleLanguagePreference.Russian to R.string.settings_subtitle_language_russian_label,
+            SubtitleLanguagePreference.Spanish to R.string.settings_subtitle_language_spanish_label,
+        ).forEach { (language, labelRes) ->
+            StashActionPill(
+                label = stashString(labelRes),
+                selected = subtitleLanguage == language,
+                onClick = { onSelectSubtitleLanguage(language) },
+            )
+        }
+    }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stashString(R.string.settings_subtitle_font_scale_title),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            text = stashString(R.string.settings_subtitle_font_scale_value_format, previewPercent),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (coerceSubtitleFontScale(subtitleFontScale) != SUBTITLE_FONT_SCALE_DEFAULT) {
+            TextButton(
+                onClick = {
+                    sliderValue = SUBTITLE_FONT_SCALE_DEFAULT
+                    onSelectSubtitleFontScale(SUBTITLE_FONT_SCALE_DEFAULT)
+                },
+            ) {
+                Text(stashString(R.string.settings_subtitle_font_scale_reset_button))
+            }
+        }
+    }
+    Slider(
+        value = sliderValue,
+        onValueChange = { raw ->
+            val snapped = snapSubtitleFontScale(raw, step = 0.05f)
+            if (snapped != sliderValue) {
+                sliderValue = snapped
+                onSelectSubtitleFontScale(snapped)
+            }
+        },
+        valueRange = SUBTITLE_FONT_SCALE_MIN..SUBTITLE_FONT_SCALE_MAX,
+        steps = 24,
+    )
+
+    Text(stashString(R.string.settings_subtitle_position_title), style = MaterialTheme.typography.titleMedium)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(
+            SubtitlePosition.Bottom to R.string.settings_subtitle_position_bottom_label,
+            SubtitlePosition.Middle to R.string.settings_subtitle_position_middle_label,
+            SubtitlePosition.Top to R.string.settings_subtitle_position_top_label,
+        ).forEach { (position, labelRes) ->
+            StashActionPill(
+                label = stashString(labelRes),
+                selected = subtitlePosition == position,
+                onClick = { onSelectSubtitlePosition(position) },
+            )
+        }
+    }
+
+    Text(stashString(R.string.settings_subtitle_text_alignment_title), style = MaterialTheme.typography.titleMedium)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(
+            SubtitleTextAlignment.Start to R.string.settings_subtitle_text_alignment_start_label,
+            SubtitleTextAlignment.Center to R.string.settings_subtitle_text_alignment_center_label,
+            SubtitleTextAlignment.End to R.string.settings_subtitle_text_alignment_end_label,
+        ).forEach { (alignment, labelRes) ->
+            StashActionPill(
+                label = stashString(labelRes),
+                selected = subtitleTextAlignment == alignment,
+                onClick = { onSelectSubtitleTextAlignment(alignment) },
+            )
         }
     }
 }

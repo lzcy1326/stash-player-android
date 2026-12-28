@@ -31,9 +31,16 @@ import gomeng.dev.stashplayer.R
 import gomeng.dev.stashplayer.core.network.StashSettingsRepository
 import gomeng.dev.stashplayer.core.player.AspectRatioMode
 import gomeng.dev.stashplayer.core.player.PlaybackEndAction
+import gomeng.dev.stashplayer.core.player.SUBTITLE_FONT_SCALE_DEFAULT
+import gomeng.dev.stashplayer.core.player.SUBTITLE_FONT_SCALE_MAX
+import gomeng.dev.stashplayer.core.player.SUBTITLE_FONT_SCALE_MIN
 import gomeng.dev.stashplayer.core.player.SubtitleLanguagePreference
-import gomeng.dev.stashplayer.core.player.nextTvSubtitleLanguagePreference
+import gomeng.dev.stashplayer.core.player.SubtitlePosition
+import gomeng.dev.stashplayer.core.player.SubtitleTextAlignment
+import gomeng.dev.stashplayer.core.player.coerceSubtitleFontScale
+import gomeng.dev.stashplayer.core.player.stepSubtitleFontScale
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -57,6 +64,15 @@ internal fun TvPlaybackSettings(
     val subtitleLanguage by repository.subtitleLanguage.collectAsState(
         initial = StashSettingsRepository.DEFAULT_SUBTITLE_LANGUAGE,
     )
+    val subtitleFontScale by repository.subtitleFontScale.collectAsState(
+        initial = StashSettingsRepository.DEFAULT_SUBTITLE_FONT_SCALE,
+    )
+    val subtitlePosition by repository.subtitlePosition.collectAsState(
+        initial = StashSettingsRepository.DEFAULT_SUBTITLE_POSITION,
+    )
+    val subtitleTextAlignment by repository.subtitleTextAlignment.collectAsState(
+        initial = StashSettingsRepository.DEFAULT_SUBTITLE_TEXT_ALIGNMENT,
+    )
     val scope = rememberCoroutineScope()
     val firstFocus = remember { FocusRequester() }
 
@@ -67,6 +83,10 @@ internal fun TvPlaybackSettings(
         scope.launch { repository.setIntroSkipSeconds(next.coerceAtLeast(0)) }
     }
 
+    fun saveSubtitleFontScale(next: Float) {
+        scope.launch { repository.setSubtitleFontScale(coerceSubtitleFontScale(next)) }
+    }
+
     val endActionLabel = stringResource(
         when (playbackEndAction) {
             PlaybackEndAction.Stop -> R.string.tv_playback_end_stop
@@ -74,32 +94,8 @@ internal fun TvPlaybackSettings(
             PlaybackEndAction.PlayNext -> R.string.tv_playback_end_next
         },
     )
-
-    val subtitleLabel = when (subtitleLanguage) {
-        SubtitleLanguagePreference.Auto -> stringResource(R.string.tv_subtitle_auto)
-        SubtitleLanguagePreference.Chinese -> stringResource(R.string.tv_subtitle_chinese)
-        SubtitleLanguagePreference.Off -> stringResource(R.string.tv_subtitle_off)
-        SubtitleLanguagePreference.Korean -> stringResource(
-            R.string.tv_subtitle_other,
-            stringResource(R.string.settings_subtitle_language_korean_label),
-        )
-        SubtitleLanguagePreference.English -> stringResource(
-            R.string.tv_subtitle_other,
-            stringResource(R.string.settings_subtitle_language_english_label),
-        )
-        SubtitleLanguagePreference.Japanese -> stringResource(
-            R.string.tv_subtitle_other,
-            stringResource(R.string.settings_subtitle_language_japanese_label),
-        )
-        SubtitleLanguagePreference.Russian -> stringResource(
-            R.string.tv_subtitle_other,
-            stringResource(R.string.settings_subtitle_language_russian_label),
-        )
-        SubtitleLanguagePreference.Spanish -> stringResource(
-            R.string.tv_subtitle_other,
-            stringResource(R.string.settings_subtitle_language_spanish_label),
-        )
-    }
+    val normalizedFontScale = coerceSubtitleFontScale(subtitleFontScale)
+    val fontScalePercent = (normalizedFontScale * 100f).roundToInt()
 
     Surface(
         modifier = modifier
@@ -178,15 +174,103 @@ internal fun TvPlaybackSettings(
                 translucent = true,
             )
 
-            TvButton(
-                label = subtitleLabel,
-                onClick = {
-                    scope.launch {
-                        repository.setSubtitleLanguage(nextTvSubtitleLanguagePreference(subtitleLanguage))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.settings_subtitle_language_title))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    listOf(
+                        SubtitleLanguagePreference.Auto to R.string.settings_subtitle_language_auto_label,
+                        SubtitleLanguagePreference.Chinese to R.string.settings_subtitle_language_chinese_label,
+                        SubtitleLanguagePreference.Off to R.string.settings_subtitle_language_off_label,
+                        SubtitleLanguagePreference.English to R.string.settings_subtitle_language_english_label,
+                        SubtitleLanguagePreference.Japanese to R.string.settings_subtitle_language_japanese_label,
+                        SubtitleLanguagePreference.Korean to R.string.settings_subtitle_language_korean_label,
+                        SubtitleLanguagePreference.Russian to R.string.settings_subtitle_language_russian_label,
+                        SubtitleLanguagePreference.Spanish to R.string.settings_subtitle_language_spanish_label,
+                    ).forEach { (language, labelRes) ->
+                        TvButton(
+                            label = stringResource(labelRes),
+                            onClick = { scope.launch { repository.setSubtitleLanguage(language) } },
+                            selected = subtitleLanguage == language,
+                            translucent = true,
+                        )
                     }
-                },
-                translucent = true,
-            )
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "${stringResource(R.string.settings_subtitle_font_scale_title)} " +
+                        "(${stringResource(R.string.settings_subtitle_font_scale_value_format, fontScalePercent)})",
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    TvButton(
+                        label = "−10%",
+                        onClick = { saveSubtitleFontScale(stepSubtitleFontScale(normalizedFontScale, -0.10f)) },
+                        enabled = normalizedFontScale > SUBTITLE_FONT_SCALE_MIN,
+                        translucent = true,
+                    )
+                    TvButton(
+                        label = "+10%",
+                        onClick = { saveSubtitleFontScale(stepSubtitleFontScale(normalizedFontScale, 0.10f)) },
+                        enabled = normalizedFontScale < SUBTITLE_FONT_SCALE_MAX,
+                        translucent = true,
+                    )
+                    TvButton(
+                        label = stringResource(R.string.settings_subtitle_font_scale_reset_button),
+                        onClick = { saveSubtitleFontScale(SUBTITLE_FONT_SCALE_DEFAULT) },
+                        enabled = normalizedFontScale != SUBTITLE_FONT_SCALE_DEFAULT,
+                        translucent = true,
+                    )
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.settings_subtitle_position_title))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    listOf(
+                        SubtitlePosition.Bottom to R.string.settings_subtitle_position_bottom_label,
+                        SubtitlePosition.Middle to R.string.settings_subtitle_position_middle_label,
+                        SubtitlePosition.Top to R.string.settings_subtitle_position_top_label,
+                    ).forEach { (position, labelRes) ->
+                        TvButton(
+                            label = stringResource(labelRes),
+                            onClick = { scope.launch { repository.setSubtitlePosition(position) } },
+                            selected = subtitlePosition == position,
+                            translucent = true,
+                        )
+                    }
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.settings_subtitle_text_alignment_title))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    listOf(
+                        SubtitleTextAlignment.Start to R.string.settings_subtitle_text_alignment_start_label,
+                        SubtitleTextAlignment.Center to R.string.settings_subtitle_text_alignment_center_label,
+                        SubtitleTextAlignment.End to R.string.settings_subtitle_text_alignment_end_label,
+                    ).forEach { (alignment, labelRes) ->
+                        TvButton(
+                            label = stringResource(labelRes),
+                            onClick = { scope.launch { repository.setSubtitleTextAlignment(alignment) } },
+                            selected = subtitleTextAlignment == alignment,
+                            translucent = true,
+                        )
+                    }
+                }
+            }
 
             if (canSwitchStream) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

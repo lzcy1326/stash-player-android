@@ -5,7 +5,7 @@ import org.junit.Test
 
 class TvSubtitlePolicyTest {
     @Test
-    fun `cycles Auto to Chinese to Off and back to Auto`() {
+    fun cyclesAutoToChineseToOffAndBackToAuto() {
         assertEquals(
             SubtitleLanguagePreference.Chinese,
             nextTvSubtitleLanguagePreference(SubtitleLanguagePreference.Auto),
@@ -21,7 +21,7 @@ class TvSubtitlePolicyTest {
     }
 
     @Test
-    fun `any other saved language preference resets to Auto`() {
+    fun otherSavedLanguagesCycleBackToAuto() {
         val otherLanguages = listOf(
             SubtitleLanguagePreference.Korean,
             SubtitleLanguagePreference.English,
@@ -29,25 +29,21 @@ class TvSubtitlePolicyTest {
             SubtitleLanguagePreference.Russian,
             SubtitleLanguagePreference.Spanish,
         )
-        otherLanguages.forEach { preference ->
+        otherLanguages.forEach { language ->
             assertEquals(
-                "Expected $preference to cycle to Auto",
                 SubtitleLanguagePreference.Auto,
-                nextTvSubtitleLanguagePreference(preference),
+                nextTvSubtitleLanguagePreference(language),
             )
         }
     }
 
     @Test
-    fun `every SubtitleLanguagePreference enum entry maps into the TV cycle`() {
-        val tvCycleStates = setOf(
-            SubtitleLanguagePreference.Auto,
-            SubtitleLanguagePreference.Chinese,
-            SubtitleLanguagePreference.Off,
-        )
-        SubtitleLanguagePreference.entries.forEach { preference ->
-            val next = nextTvSubtitleLanguagePreference(preference)
-            assertEquals(true, next in tvCycleStates)
-        }
+    fun snapsAndStepsSubtitleFontScaleWithinBounds() {
+        assertEquals(1.0f, snapSubtitleFontScale(1.01f), 0.001f)
+        assertEquals(1.15f, snapSubtitleFontScale(1.14f), 0.001f)
+        assertEquals(1.10f, stepSubtitleFontScale(1.0f, 0.10f), 0.001f)
+        assertEquals(0.90f, stepSubtitleFontScale(1.0f, -0.10f), 0.001f)
+        assertEquals(SUBTITLE_FONT_SCALE_MIN, stepSubtitleFontScale(0.75f, -0.10f), 0.001f)
+        assertEquals(SUBTITLE_FONT_SCALE_MAX, stepSubtitleFontScale(1.95f, 0.10f), 0.001f)
     }
 }

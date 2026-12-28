@@ -76,6 +76,10 @@ import gomeng.dev.stashplayer.core.player.PlayerSeparatedPlaybackOptionSheet
 import gomeng.dev.stashplayer.core.player.PlayerStreamPreferenceOption
 import gomeng.dev.stashplayer.core.player.PlayerStreamSourceOption
 import gomeng.dev.stashplayer.core.player.PlayerSeekPreviewTimelineUiState
+import gomeng.dev.stashplayer.core.player.SUBTITLE_FONT_SCALE_DEFAULT
+import gomeng.dev.stashplayer.core.player.SubtitleLanguagePreference
+import gomeng.dev.stashplayer.core.player.SubtitlePosition
+import gomeng.dev.stashplayer.core.player.SubtitleTextAlignment
 import gomeng.dev.stashplayer.core.player.buildPlayerPlaybackSpeedQuickOptions
 import gomeng.dev.stashplayer.core.player.buildPlayerSeekPreviewTimelineUiState
 import gomeng.dev.stashplayer.core.player.playerLockButtonContentDescription
@@ -107,6 +111,10 @@ fun PlayerOverlay(
         isLandscape = state.isLandscape,
         introSkipSeconds = state.introSkipSeconds,
         aspectRatioMode = state.aspectRatioMode,
+        subtitleLanguage = state.subtitleLanguage,
+        subtitleFontScale = state.subtitleFontScale,
+        subtitlePosition = state.subtitlePosition,
+        subtitleTextAlignment = state.subtitleTextAlignment,
         hudText = state.hudText,
         seekPreview = state.seekPreview,
         playbackStatus = state.playbackStatus,
@@ -153,6 +161,10 @@ fun PlayerOverlay(
         onSaveIntroSkipSeconds = callbacks.onSaveIntroSkipSeconds,
         onSelectPlaybackSpeed = callbacks.onSelectPlaybackSpeed,
         onSelectAspectRatioMode = callbacks.onSelectAspectRatioMode,
+        onSelectSubtitleLanguage = callbacks.onSelectSubtitleLanguage,
+        onSelectSubtitleFontScale = callbacks.onSelectSubtitleFontScale,
+        onSelectSubtitlePosition = callbacks.onSelectSubtitlePosition,
+        onSelectSubtitleTextAlignment = callbacks.onSelectSubtitleTextAlignment,
         onSelectShuffleEnabled = callbacks.onSelectShuffleEnabled,
         onSelectRatingStep = callbacks.onSelectRatingStep,
         onAddCurrentSceneToQueue = callbacks.onAddCurrentSceneToQueue,
@@ -191,6 +203,10 @@ fun PlayerOverlay(
     isLandscape: Boolean,
     introSkipSeconds: Int,
     aspectRatioMode: AspectRatioMode,
+    subtitleLanguage: SubtitleLanguagePreference = SubtitleLanguagePreference.default,
+    subtitleFontScale: Float = SUBTITLE_FONT_SCALE_DEFAULT,
+    subtitlePosition: SubtitlePosition = SubtitlePosition.default,
+    subtitleTextAlignment: SubtitleTextAlignment = SubtitleTextAlignment.default,
     hudText: String?,
     seekPreview: PlayerSeekPreview?,
     playbackStatus: PlayerPlaybackUiStatus,
@@ -237,6 +253,10 @@ fun PlayerOverlay(
     onSaveIntroSkipSeconds: suspend (Int) -> Unit,
     onSelectPlaybackSpeed: (Float) -> Unit,
     onSelectAspectRatioMode: (AspectRatioMode) -> Unit,
+    onSelectSubtitleLanguage: (SubtitleLanguagePreference) -> Unit = {},
+    onSelectSubtitleFontScale: (Float) -> Unit = {},
+    onSelectSubtitlePosition: (SubtitlePosition) -> Unit = {},
+    onSelectSubtitleTextAlignment: (SubtitleTextAlignment) -> Unit = {},
     onSelectShuffleEnabled: (Boolean) -> Unit,
     onSelectRatingStep: (Int) -> Unit,
     onAddCurrentSceneToQueue: () -> Unit,
@@ -561,6 +581,10 @@ fun PlayerOverlay(
             aspectRatioMode = aspectRatioMode,
             playbackOrientationMode = playbackOrientationMode,
             introSkipSeconds = introSkipSeconds,
+            subtitleLanguage = subtitleLanguage,
+            subtitleFontScale = subtitleFontScale,
+            subtitlePosition = subtitlePosition,
+            subtitleTextAlignment = subtitleTextAlignment,
             canShuffleQueue = canShuffleQueue,
             shuffleEnabled = shuffleEnabled,
             onDismiss = { activePlaybackOptionSheet = null },
@@ -582,6 +606,10 @@ fun PlayerOverlay(
             },
             onSelectAspectRatioMode = onSelectAspectRatioMode,
             onSelectPlaybackOrientationMode = onSelectPlaybackOrientationMode,
+            onSelectSubtitleLanguage = onSelectSubtitleLanguage,
+            onSelectSubtitleFontScale = onSelectSubtitleFontScale,
+            onSelectSubtitlePosition = onSelectSubtitlePosition,
+            onSelectSubtitleTextAlignment = onSelectSubtitleTextAlignment,
             onSelectShuffleEnabled = { enabled ->
                 activePlaybackOptionSheet = null
                 if (enabled || enabled != shuffleEnabled) {

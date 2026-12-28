@@ -18,6 +18,10 @@ import gomeng.dev.stashplayer.core.player.PlayerPlaybackUiStatus
 import gomeng.dev.stashplayer.core.player.PlayerPlaylistUiItem
 import gomeng.dev.stashplayer.core.player.PlayerStreamPreferenceOption
 import gomeng.dev.stashplayer.core.player.PlayerStreamSourceOption
+import gomeng.dev.stashplayer.core.player.SUBTITLE_FONT_SCALE_DEFAULT
+import gomeng.dev.stashplayer.core.player.SubtitleLanguagePreference
+import gomeng.dev.stashplayer.core.player.SubtitlePosition
+import gomeng.dev.stashplayer.core.player.SubtitleTextAlignment
 
 @Immutable
 data class PlayerOverlayState(
@@ -33,6 +37,10 @@ data class PlayerOverlayState(
     val isLandscape: Boolean,
     val introSkipSeconds: Int,
     val aspectRatioMode: AspectRatioMode,
+    val subtitleLanguage: SubtitleLanguagePreference = SubtitleLanguagePreference.default,
+    val subtitleFontScale: Float = SUBTITLE_FONT_SCALE_DEFAULT,
+    val subtitlePosition: SubtitlePosition = SubtitlePosition.default,
+    val subtitleTextAlignment: SubtitleTextAlignment = SubtitleTextAlignment.default,
     val hudText: String?,
     val seekPreview: PlayerSeekPreview?,
     val playbackStatus: PlayerPlaybackUiStatus,
@@ -83,6 +91,10 @@ data class PlayerOverlayCallbacks(
     val onSaveIntroSkipSeconds: suspend (Int) -> Unit,
     val onSelectPlaybackSpeed: (Float) -> Unit,
     val onSelectAspectRatioMode: (AspectRatioMode) -> Unit,
+    val onSelectSubtitleLanguage: (SubtitleLanguagePreference) -> Unit = {},
+    val onSelectSubtitleFontScale: (Float) -> Unit = {},
+    val onSelectSubtitlePosition: (SubtitlePosition) -> Unit = {},
+    val onSelectSubtitleTextAlignment: (SubtitleTextAlignment) -> Unit = {},
     val onSelectShuffleEnabled: (Boolean) -> Unit,
     val onSelectRatingStep: (Int) -> Unit,
     val onAddCurrentSceneToQueue: () -> Unit,
