@@ -31,4 +31,4 @@
 ## 6. 全端构建与集成验证
 
 - [x] 6.1 运行 `.\gradlew.bat :app:testDebugUnitTest :app:assembleDebug :app:assembleTvPreview :app:compileTvReleaseKotlin`，确认手机端全量单元测试、Debug APK 以及 TV 端 `tvPreview` / `tvRelease` 编译全部通过且无回归。
-- [ ] 6.2 若连接真实 Stash 服务与手机/TV 设备，抽检含 `.zh.srt`、无语言后缀 `.srt`（`00`）、Web 端刚修改的字幕以及故意损坏/缺失字幕的场景，验证正常展示、坏字幕不中断视频、TV 快进预览隐藏与控制栏避让及遥控器单按钮即时开关。
+- [x] 6.2 若连接真实 Stash 服务与手机/TV 设备，抽检含 `.zh.srt`、无语言后缀 `.srt`（`00`）、Web 端刚修改的字幕以及故意损坏/缺失字幕的场景，验证正常展示、坏字幕不中断视频、TV 快进预览隐藏与控制栏避让及遥控器单按钮即时开关。
