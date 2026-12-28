@@ -8,6 +8,21 @@ The LZCY edition is based on the [upstream Stash Android Player project](https:/
 
 [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [한국어](README.ko.md)
 
+> [!IMPORTANT]
+> **Maintenance Notice (2026-12): Stopping Full Upstream Major Merges, Moving to Independent Evolution**
+>
+> This project (LZCY Edition) will continue to be maintained independently on top of the current stable **`v1.15.2` baseline (starting from `1.15.2-lzcy1.8.0`)** and **will no longer follow full upstream `v1.16` / `v1.17+` major version merges**.
+>
+> **Why we made this decision:**
+> 1. **Major upstream architectural rewrite with poor cost-to-benefit ratio:** Starting with `v1.17.0`, upstream modified 350+ files, switched the entire UI to MIUIX, and aggressively jumped to Gradle 9.9 / AGP 9.5 / Kotlin 2.5 / Navigation3 / Room3 / Coil 3. This creates a structural split against our extensive mobile customizations and dedicated Material3 Android TV app, while significantly increasing maintenance overhead and regression risk.
+> 2. **Hands-on user experience remains poor:** After installing and testing upstream `v1.17.x` directly, overall interaction, layout, and day-to-day usability are still unsatisfactory—even basic Simplified Chinese localization issues (awkward machine translations and leftover Korean strings) remain unresolved. Meanwhile, upstream still lacks core features of this edition, including the dedicated Android TV app, Performer/Studio browsing tabs, customizable bottom navigation, Server Tasks & single-scene identify, hardware-decoded video card previews, and accelerated update mirrors.
+> 3. **Valuable low-level improvements can be adopted selectively:** Reviewing upstream source code shows that the genuinely useful underlying fixes (such as automatic software decoder fallback on hardware decoding failures, cross-origin redirect credential hardening, and Keystore credential encryption) are small and self-contained. There is no need to absorb an entire MIUIX reskin and stack overhaul just to get them.
+>
+> **Going forward:**
+> - This edition will continue evolving independently around real-world **phone + Android TV** usability, keeping the current architecture fast, stable, and consistent across both platforms.
+> - We will keep an eye on upstream releases, but **will only cherry-pick or independently implement genuinely valuable fixes and features** rather than tracking major upstream rewrites.
+> - If you run into any bugs or have feature requests, please feel free to open an [Issue](https://github.com/lzcy1326/stash-player-android/issues).
+
 ## What's different in the LZCY edition?
 
 ### Dedicated Android TV app
