@@ -1,18 +1,18 @@
 {
   "phone": {
-    "versionName": "1.15.2-lzcy1.8.0",
-    "versionCode": 67010800,
-    "apkUrl": "https://github.com/lzcy1326/stash-player-android/releases/download/phone-v1.15.2-lzcy1.8.0/StashPlayer-Mobile-1.15.2-lzcy1.8.0.apk",
-    "releaseUrl": "https://github.com/lzcy1326/stash-player-android/releases/tag/phone-v1.15.2-lzcy1.8.0",
-    "sha256": "55956a517fd291d2c6751e7dda955016e5ffb856ce34bbac8f6c7d49a2b5883a",
-    "notes": "完整支持 Stash Web 端外挂字幕（含中文优先与无语言后缀兜底、预拉取校验隔离坏字幕与陈旧缓存）；移除灰色底框改为白字黑描边投影并按实测控制栏高度动态避让进度条；将字幕语言、大小、位置与对齐迁入播放设置实时生效；修复竖屏顶部亮边，首页大卡片支持整卡点击播放并移除不可点继续播放胶囊。"
+    "versionName": "1.15.2-lzcy1.9.0",
+    "versionCode": 67010900,
+    "apkUrl": "https://github.com/lzcy1326/stash-player-android/releases/download/phone-v1.15.2-lzcy1.9.0/StashPlayer-Mobile-1.15.2-lzcy1.9.0.apk",
+    "releaseUrl": "https://github.com/lzcy1326/stash-player-android/releases/tag/phone-v1.15.2-lzcy1.9.0",
+    "sha256": "8d2c751cf150fa3f79700bd58242e25fbb22adb9a13a42377993a1e35fefaa22",
+    "notes": "播放器新增硬解失败自动回退软解重试、跳转首帧同步防黑屏、按堆内存动态缓冲防 OOM 与外挂字幕尾条索引补丁；升级 1x–4x 双指缩放平移、进度条上拉三档精细定位、大幅跳转一键撤销及切集封面防黑闪；支持应用内就地编辑影片标题/简介/标签（带并发冲突检测）；首页大卡片改为优先显示番号并移除无意义 Stash 占位，同时加固 GraphQL 写操作单次发送并修复语言切换、竖屏分辨率与画中画残留问题。"
   },
   "tv": {
-    "versionName": "1.15.2-lzcy1.8.0",
-    "versionCode": 67010800,
-    "apkUrl": "https://github.com/lzcy1326/stash-player-android/releases/download/tv-v1.15.2-lzcy1.8.0/StashPlayer-TV-1.15.2-lzcy1.8.0.apk",
-    "releaseUrl": "https://github.com/lzcy1326/stash-player-android/releases/tag/tv-v1.15.2-lzcy1.8.0",
-    "sha256": "fc45f89fb1ea2f8055137fafdec0423c32da38f50c579cd1df1389da46a0b10c",
-    "notes": "电视端完整接入 Stash 外挂字幕（预拉取校验落盘隔离坏字幕与陈旧缓存、自动按系统语言→中文→首轨选轨）；采用无灰色底框白字黑描边投影与 22sp 客厅字号，动态避让底部控制栏与开播提示条并在快进预览时自动隐藏；右侧播放设置抽屉内置完整遥控器字幕语言、大小、位置与对齐配置，边看边调实时生效。"
+    "versionName": "1.15.2-lzcy1.9.0",
+    "versionCode": 67010900,
+    "apkUrl": "https://github.com/lzcy1326/stash-player-android/releases/download/tv-v1.15.2-lzcy1.9.0/StashPlayer-TV-1.15.2-lzcy1.9.0.apk",
+    "releaseUrl": "https://github.com/lzcy1326/stash-player-android/releases/tag/tv-v1.15.2-lzcy1.9.0",
+    "sha256": "8a48fd1ef8b71c63406d3d010ee5f2ea71ebee1cc5f909e5b56430756c4557a0",
+    "notes": "电视端接入运行时硬解失败自动回退软解重试与按堆内存动态缓冲上限（防低内存电视盒子 OOM）；完善跳转首帧上屏门控修复音画不同步与暂停黑屏，新增切集首帧前封面图过渡防黑闪；补充外挂 VTT/SRT 尾条字幕索引，加固 GraphQL 写操作单次发送并修复竖屏分辨率标签、时长防倒退与语言上下文问题。"
   }
 }
