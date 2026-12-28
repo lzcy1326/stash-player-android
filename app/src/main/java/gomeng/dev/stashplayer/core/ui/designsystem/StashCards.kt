@@ -254,6 +254,7 @@ fun StashHeroMediaCard(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .clickable(onClick = onPrimaryAction)
                 .background(
                     Brush.linearGradient(
                         listOf(
@@ -312,7 +313,6 @@ fun StashHeroMediaCard(
                     border = BorderStroke(1.dp, Color.White.copy(alpha = StashAlpha.BorderStrong)),
                     modifier = Modifier
                         .widthIn(min = 128.dp)
-                        .clickable(onClick = onPrimaryAction)
                         .semantics { contentDescription = primaryActionLabel },
                 ) {
                     Text(

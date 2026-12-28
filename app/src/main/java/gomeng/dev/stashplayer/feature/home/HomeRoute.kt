@@ -598,7 +598,7 @@ private fun HomeHeroCard(
         thumbnailModel = thumbnailModel,
         thumbnailContentDescription = scene.title,
         metadataLabels = scene.metadataBadges.map { it.label },
-        showResumeBadge = scene.progress > 0f,
+        showResumeBadge = false,
         primaryActionLabel = stashString(R.string.auto_kr_0039),
         onPrimaryAction = onPlay,
         modifier = modifier.height(360.dp),
