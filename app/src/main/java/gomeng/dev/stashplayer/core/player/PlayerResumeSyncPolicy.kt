@@ -55,6 +55,15 @@ object PlayerResumeSyncPolicy {
         accumulatedPlaySeconds: Double,
         nowMs: Long,
     ): PlayerResumeSaveDecision {
+        // A delayed lifecycle flush must never move the acknowledged clock backwards.
+        val unreportedSeconds = accumulatedPlaySeconds - state.acknowledgedPlaySeconds
+        if (unreportedSeconds < 0.0 || nowMs < (state.lastAttempt?.attemptedAtMs ?: 0L)) {
+            return PlayerResumeSaveDecision(
+                shouldSave = false,
+                state = state,
+                payload = null,
+            )
+        }
         val shouldAttempt = shouldAttemptPlayerResumeSave(
             reason = reason,
             playbackPrepared = playbackPrepared,
@@ -64,6 +73,8 @@ object PlayerResumeSyncPolicy {
             nowMs = nowMs,
             lastAttempt = state.lastAttempt,
             lastSeekAtMs = state.lastSeekAtMs,
+            // Watching the same interval twice advances elapsed time even at an identical position.
+            minPositionDeltaMs = if (unreportedSeconds >= 1.0) 0L else PLAYER_RESUME_SAVE_MIN_POSITION_DELTA_MS,
         )
         if (!shouldAttempt) {
             return PlayerResumeSaveDecision(
@@ -84,7 +95,7 @@ object PlayerResumeSyncPolicy {
             payload = resolvePlayerResumeActivitySavePayload(
                 positionMs = positionMs,
                 durationMs = durationMs,
-                accumulatedPlaySeconds = accumulatedPlaySeconds - state.acknowledgedPlaySeconds,
+                accumulatedPlaySeconds = unreportedSeconds,
             ),
         )
     }

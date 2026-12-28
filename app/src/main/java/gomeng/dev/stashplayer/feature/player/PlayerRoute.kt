@@ -1925,7 +1925,7 @@ private fun RealPlayerRoute(
     DisposableEffect(pictureInPictureRequest, activity) {
         StashPictureInPictureController.register(pictureInPictureRequest, activity)
         onDispose {
-            StashPictureInPictureController.unregister(pictureInPictureRequest)
+            StashPictureInPictureController.unregister(pictureInPictureRequest, activity)
         }
     }
 

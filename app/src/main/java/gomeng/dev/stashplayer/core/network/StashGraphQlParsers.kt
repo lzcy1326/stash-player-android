@@ -16,6 +16,7 @@ import gomeng.dev.stashplayer.core.model.StashImagePage
 import gomeng.dev.stashplayer.core.model.StashSelectedEntity
 import gomeng.dev.stashplayer.core.model.StashSelectedTag
 import gomeng.dev.stashplayer.core.model.normalizeStashVideoFilterText
+import gomeng.dev.stashplayer.core.model.sceneResolutionLabel
 import gomeng.dev.stashplayer.core.player.formatPlayerPosition
 import com.squareup.moshi.Json
 import com.squareup.moshi.Moshi
@@ -1262,23 +1263,11 @@ private fun buildSceneCardMetadataBadges(
     height: Int?,
     durationText: String,
 ): List<SceneCardMetadataBadge> = buildList {
-    formatResolutionBadge(width = width, height = height)?.let { label ->
+    sceneResolutionLabel(width = width, height = height)?.let { label ->
         add(SceneCardMetadataBadge(id = "resolution", label = label))
     }
     durationText.takeIf { it.isNotBlank() && it != "00:00" }?.let { label ->
         add(SceneCardMetadataBadge(id = "duration", label = label))
-    }
-}
-
-private fun formatResolutionBadge(width: Int?, height: Int?): String? {
-    val normalizedHeight = height?.takeIf { it > 0 } ?: return null
-    return when {
-        normalizedHeight >= 2160 -> "4K"
-        normalizedHeight >= 1440 -> "1440p"
-        normalizedHeight >= 1080 -> "1080p"
-        normalizedHeight >= 720 -> "720p"
-        width != null && width > 0 -> "${normalizedHeight}p"
-        else -> null
     }
 }
 
