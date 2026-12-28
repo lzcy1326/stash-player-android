@@ -1341,4 +1341,15 @@
     <string name="player_identify_failed">刮削失败</string>
     <string name="player_identify_cancelled">刮削已取消</string>
     <string name="player_identify_running_background">刮削正在后台运行</string>
+    <string name="scene_editor_title">编辑影片</string>
+    <string name="scene_editor_save">保存</string>
+    <string name="scene_editor_saved">已保存</string>
+    <string name="scene_editor_field_title">标题</string>
+    <string name="scene_editor_field_details">简介</string>
+    <string name="scene_editor_field_tags">标签</string>
+    <string name="scene_editor_add_tag">添加标签</string>
+    <string name="scene_editor_reload">重新加载</string>
+    <string name="scene_editor_load_failed">加载影片信息失败</string>
+    <string name="scene_editor_save_failed">保存失败</string>
+    <string name="scene_editor_conflict">服务端已变更，请重新加载</string>
 </resources>

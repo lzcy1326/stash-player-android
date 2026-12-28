@@ -94,8 +94,10 @@ import gomeng.dev.stashplayer.core.network.classifyStashTagFailureForGuidance
 import gomeng.dev.stashplayer.core.network.excludeStashTagPrediction
 import gomeng.dev.stashplayer.core.network.selectStashTagPredictionsForReview
 import gomeng.dev.stashplayer.core.network.StashStreamSourceCategory
+import gomeng.dev.stashplayer.core.network.StashSceneEditor
 import gomeng.dev.stashplayer.core.network.StashSettingsRepository
 import gomeng.dev.stashplayer.core.network.StashStream
+import gomeng.dev.stashplayer.feature.management.SceneEditorSheet
 import gomeng.dev.stashplayer.core.network.buildSimilarScenesRepository
 import gomeng.dev.stashplayer.core.network.findStashSpriteAtTime
 import gomeng.dev.stashplayer.core.network.redactStashCredentialText
@@ -735,6 +737,10 @@ private fun RealPlayerRoute(
     var stashTagRequestSerial by remember(stream.sceneId) { mutableIntStateOf(0) }
     var stashTagResourceGenerationInFlight by remember(stream.sceneId) { mutableStateOf(false) }
     var identifySceneRunning by remember(stream.sceneId) { mutableStateOf(false) }
+    var sceneEditorOpen by remember(stream.sceneId) { mutableStateOf(false) }
+    var editedScene by remember(stream.sceneId) { mutableStateOf<StashSceneEditor?>(null) }
+    val effectiveSceneTitle = editedScene?.title?.takeIf { it.isNotBlank() } ?: stream.title
+    val effectiveSceneTags = editedScene?.tags ?: stream.tags
     val dismissStashTagDialog: () -> Unit = {
         stashTagRequestSerial += 1
         stashTagDialogState = StashTagDialogState.Hidden
@@ -1636,7 +1642,8 @@ private fun RealPlayerRoute(
     }
     val playlistDrawerPresentationPolicy = resolvePlayerPlaylistDrawerPresentationPolicy(playlistDrawerOpen)
     val playerGesturesSuspended = playerGesturesSuspendedByModalSurface ||
-        playlistDrawerPresentationPolicy.suspendsPlayerGestures
+        playlistDrawerPresentationPolicy.suspendsPlayerGestures ||
+        sceneEditorOpen
     BackHandler(enabled = playlistDrawerOpen) {
         playlistDrawerOpen = false
     }
@@ -1848,8 +1855,8 @@ private fun RealPlayerRoute(
     }
 
     val watchPageContentState = PlayerWatchPageController.buildSceneWatchPageContentState(
-        title = stream.title,
-        tagChips = stream.tags,
+        title = effectiveSceneTitle,
+        tagChips = effectiveSceneTags,
         studioName = stream.studioName,
         playCount = stream.playCount,
         width = stream.width,
@@ -1951,7 +1958,7 @@ private fun RealPlayerRoute(
 
     val overlayState = PlayerOverlayState(
         title = buildPlayerOverlayTitle(
-            streamTitle = stream.title,
+            streamTitle = effectiveSceneTitle,
             sourceLabel = streamSourceOptions.getOrNull(
                 PlayerStreamSelectionController.coerceCandidateIndex(activeCandidateIndex, streamSourceOptions.size),
             )?.title ?: PlayerStreamSelectionController.activeSourceHudText(
@@ -2441,6 +2448,10 @@ private fun RealPlayerRoute(
             onIncrementOCounter = incrementOCounter,
             onOpenStashTag = openStashTag,
             onIdentifyScene = identifyCurrentScene,
+            onEditScene = {
+                markPlayerInteraction()
+                sceneEditorOpen = true
+            },
             onToggleFavorite = toggleFavorite,
             onToggleWatchLater = toggleWatchLater,
             onPlaySimilarScene = playSimilarScene,
@@ -2468,6 +2479,18 @@ private fun RealPlayerRoute(
             )
         }
         }
+        }
+        if (sceneEditorOpen && !pictureInPictureActive) {
+            SceneEditorSheet(
+                sceneId = sceneId,
+                client = client,
+                onDismiss = { sceneEditorOpen = false },
+                onSaved = { saved ->
+                    editedScene = saved
+                    sceneEditorOpen = false
+                    hudText = stashString(R.string.scene_editor_saved)
+                },
+            )
         }
         if (
             !pictureInPictureActive &&

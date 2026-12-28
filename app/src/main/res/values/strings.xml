@@ -1343,5 +1343,16 @@
     <string name="player_identify_failed">식별에 실패했습니다</string>
     <string name="player_identify_cancelled">식별이 취소되었습니다</string>
     <string name="player_identify_running_background">식별이 백그라운드에서 실행 중입니다</string>
+    <string name="scene_editor_title">영상 편집</string>
+    <string name="scene_editor_save">저장</string>
+    <string name="scene_editor_saved">저장되었습니다</string>
+    <string name="scene_editor_field_title">제목</string>
+    <string name="scene_editor_field_details">설명</string>
+    <string name="scene_editor_field_tags">태그</string>
+    <string name="scene_editor_add_tag">태그 추가</string>
+    <string name="scene_editor_reload">다시 불러오기</string>
+    <string name="scene_editor_load_failed">영상 정보를 불러오지 못했습니다</string>
+    <string name="scene_editor_save_failed">저장에 실패했습니다</string>
+    <string name="scene_editor_conflict">서버에서 변경되었습니다</string>
 </resources>
 

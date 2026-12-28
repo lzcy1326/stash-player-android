@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -23,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
 import androidx.compose.material.icons.outlined.AutoFixHigh
 import androidx.compose.material.icons.outlined.Bookmarks
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Favorite
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Info
@@ -31,6 +33,7 @@ import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.Whatshot
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -114,6 +117,7 @@ fun PlayerWatchPageContent(
     onIncrementOCounter: () -> Unit,
     onOpenStashTag: () -> Unit,
     onIdentifyScene: () -> Unit = {},
+    onEditScene: (() -> Unit)? = null,
     onToggleFavorite: () -> Unit,
     onToggleWatchLater: () -> Unit,
     onPlaySimilarScene: (String) -> Unit,
@@ -162,6 +166,7 @@ fun PlayerWatchPageContent(
                 when (section) {
                     SceneWatchPageSection.SceneHeader -> PlayerWatchPageHeader(
                         title = state.title,
+                        onEditScene = onEditScene,
                         modifier = Modifier.watchPageContentPullToFullscreenGesture(
                             contentScrolledToTop = { latestContentScrolledToTop },
                             locked = { latestPresentationGestureLocked },
@@ -320,19 +325,40 @@ private suspend fun AwaitPointerEventScope.awaitWatchPageContentPullGesture(
 @Composable
 private fun PlayerWatchPageHeader(
     title: String,
+    onEditScene: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            if (onEditScene != null) {
+                IconButton(
+                    onClick = onEditScene,
+                    modifier = Modifier.size(36.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Edit,
+                        contentDescription = stashString(R.string.scene_editor_title),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+        }
         PlayerWatchPageController.sceneWatchPageHeaderSubtitle()?.let { subtitle ->
             Text(
                 text = subtitle,

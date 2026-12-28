@@ -1342,4 +1342,15 @@
     <string name="player_identify_failed">Identify failed</string>
     <string name="player_identify_cancelled">Identify cancelled</string>
     <string name="player_identify_running_background">Identify running in background</string>
+    <string name="scene_editor_title">Edit scene</string>
+    <string name="scene_editor_save">Save</string>
+    <string name="scene_editor_saved">Saved</string>
+    <string name="scene_editor_field_title">Title</string>
+    <string name="scene_editor_field_details">Details</string>
+    <string name="scene_editor_field_tags">Tags</string>
+    <string name="scene_editor_add_tag">Add tag</string>
+    <string name="scene_editor_reload">Reload</string>
+    <string name="scene_editor_load_failed">Failed to load scene</string>
+    <string name="scene_editor_save_failed">Failed to save changes</string>
+    <string name="scene_editor_conflict">Updated on server</string>
 </resources>

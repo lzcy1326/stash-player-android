@@ -131,6 +131,23 @@ class StashGraphQlClient(
         .followRedirects(false)
         .build()
 
+    private val sceneEditorRequests by lazy { SceneEditorRequests(profile, ::execute) }
+
+    suspend fun readSceneEditor(sceneId: String): StashSceneEditor =
+        sceneEditorRequests.read(sceneId)
+
+    suspend fun saveSceneEditor(
+        original: StashSceneEditor,
+        title: String,
+        details: String,
+        tagNames: List<String>,
+    ): StashSceneEditor = sceneEditorRequests.save(
+        original = original,
+        title = title,
+        details = details,
+        tagNames = tagNames,
+    )
+
     suspend fun testConnection(): String {
         val json = execute(VERSION_QUERY)
         return parseVersionResponse(json)
