@@ -126,6 +126,10 @@ class StashGraphQlClient(
     okHttpClient: OkHttpClient = StashHttpClient.shared,
 ) : StashPluginOperationsClient {
     private val okHttpClient = okHttpClient.withStashOriginGuard()
+    private val writeClient = this.okHttpClient.newBuilder()
+        .retryOnConnectionFailure(false)
+        .followRedirects(false)
+        .build()
 
     suspend fun testConnection(): String {
         val json = execute(VERSION_QUERY)
@@ -662,15 +666,16 @@ class StashGraphQlClient(
     private suspend fun postStashTagPredict(tagApiUrl: String, payload: String): String = withContext(Dispatchers.IO) {
         val request = Request.Builder()
             .url(tagApiUrl)
-            .post(payload.toRequestBody(JSON_MEDIA_TYPE))
+            .post(SingleSendBody(payload.toRequestBody(JSON_MEDIA_TYPE)))
             .header("Content-Type", "application/json; charset=utf-8")
             .build()
-        val response = okHttpClient.newCall(request).execute()
-        val responseBody = response.body?.string().orEmpty()
-        if (!response.isSuccessful) {
-            throw IOException(redactStashCredentialText("StashTag API HTTP ${response.code}: ${responseBody.take(240)}"))
+        writeClient.newCall(request).execute().use { response ->
+            val responseBody = response.body?.string().orEmpty()
+            if (!response.isSuccessful) {
+                throw IOException(redactStashCredentialText("StashTag API HTTP ${response.code}: ${responseBody.take(240)}"))
+            }
+            responseBody
         }
-        responseBody
     }
 
     suspend fun saveActivity(sceneId: String, resumeTimeSeconds: Double, playDurationSeconds: Double? = null) {
@@ -757,19 +762,23 @@ class StashGraphQlClient(
             .put("query", query)
             .put("variables", JSONObject(variables))
             .toString()
+        val mutation = isStashGraphQlMutation(query)
+        val rawBody = bodyJson.toRequestBody(JSON_MEDIA_TYPE)
         val requestBuilder = Request.Builder()
             .url(profile.graphQlUrl())
-            .post(bodyJson.toRequestBody(JSON_MEDIA_TYPE))
+            .post(if (mutation) SingleSendBody(rawBody) else rawBody)
             .header("Content-Type", "application/json")
         profile.authHeadersFor(profile.graphQlUrl()).forEach { (name, value) ->
             requestBuilder.header(name, value)
         }
-        val response = okHttpClient.newCall(requestBuilder.build()).execute()
-        val responseBody = response.body?.string().orEmpty()
-        if (!response.isSuccessful) {
-            throw IOException(redactStashCredentialText("Stash GraphQL HTTP ${response.code}: ${responseBody.take(240)}"))
+        val client = if (mutation) writeClient else okHttpClient
+        client.newCall(requestBuilder.build()).execute().use { response ->
+            val responseBody = response.body?.string().orEmpty()
+            if (!response.isSuccessful) {
+                throw IOException(redactStashCredentialText("Stash GraphQL HTTP ${response.code}: ${responseBody.take(240)}"))
+            }
+            responseBody
         }
-        responseBody
     }
 
     internal companion object {

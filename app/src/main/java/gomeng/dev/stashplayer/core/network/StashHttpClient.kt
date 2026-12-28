@@ -8,6 +8,8 @@ import okhttp3.Dns
 import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody
+import okio.BufferedSink
 
 /**
  * Shared connection pool for Stash GraphQL, media metadata, and thumbnail requests.
@@ -79,4 +81,20 @@ internal fun Request.forStashOrigin(origin: HttpUrl, headers: Map<String, String
             headers.keys.forEach { removeHeader(it) }
         }
     }.build()
+}
+
+// OkHttp can retry a 503 with Retry-After: 0 even when connection retries are
+// disabled. Stash mutations (deletions, scans, counters) must be transmitted once.
+internal class SingleSendBody(private val delegate: RequestBody) : RequestBody() {
+    override fun isOneShot(): Boolean = true
+    override fun contentType() = delegate.contentType()
+    override fun contentLength() = delegate.contentLength()
+    override fun writeTo(sink: BufferedSink) = delegate.writeTo(sink)
+}
+
+internal fun isStashGraphQlMutation(query: String): Boolean {
+    val trimmed = query.trimStart()
+    if (!trimmed.startsWith("mutation")) return false
+    val next = trimmed.getOrNull("mutation".length) ?: return false
+    return next.isWhitespace() || next == '{' || next == '('
 }
