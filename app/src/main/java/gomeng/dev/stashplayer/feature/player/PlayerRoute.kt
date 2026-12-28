@@ -1217,12 +1217,13 @@ private fun RealPlayerRoute(
         playbackStatus = PlayerPlaybackUiStatus.Loading
         playbackErrorText = null
         subtitleCueText = null
+        val shouldResume = if (playbackPrepared) controller.resumeWithReplacementSource else true
         controller.clearLastError()
         controller.prepare(
             uri = activeCandidate.uri,
             title = stream.title,
             startPositionMs = startPositionMs,
-            playWhenReady = true,
+            playWhenReady = shouldResume,
             captionTracks = captionTracks,
         )
         playbackPrepared = true

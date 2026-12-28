@@ -81,6 +81,7 @@ internal class ShortsPlaybackControllerPool(
             val controller = StashPlayerController(
                 context = context,
                 profile = profile,
+                bufferSharingPlayerCount = 3,
             )
             val listener = object : Player.Listener {
                 override fun onPlaybackStateChanged(playbackState: Int) {
@@ -90,6 +91,7 @@ internal class ShortsPlaybackControllerPool(
                 }
 
                 override fun onPlayerError(error: PlaybackException) {
+                    if (controller.isRecovering(error)) return
                     errors[scene.id] = redactStashCredentialText(error.message ?: error.errorCodeName)
                     onPlaybackError(scene.id, errors[scene.id])
                 }

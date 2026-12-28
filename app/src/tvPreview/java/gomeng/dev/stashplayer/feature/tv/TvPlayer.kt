@@ -400,6 +400,7 @@ internal fun TvPlayer(
             }
 
             override fun onPlayerError(error: PlaybackException) {
+                if (controller.isRecovering(error)) return
                 cancelScrub(resume = false)
                 playbackError = error.errorCodeName
             }

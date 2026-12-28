@@ -22,16 +22,19 @@ fun PlayerSurface(
         modifier = modifier,
         factory = { context ->
             PlayerView(context).apply {
-                player = controller.player
                 useController = false
                 keepScreenOn = true
                 subtitleView?.visibility = View.GONE
                 resizeMode = aspectRatioMode.toResizeMode()
+                controller.attach(this)
             }
         },
         update = { view ->
-            view.player = controller.player
+            controller.attach(view)
             view.resizeMode = aspectRatioMode.toResizeMode()
+        },
+        onRelease = { view ->
+            controller.detach(view)
         },
     )
 }
