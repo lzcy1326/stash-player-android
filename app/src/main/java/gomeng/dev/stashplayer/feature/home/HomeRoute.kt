@@ -317,7 +317,7 @@ private fun HomeHubContent(
         serverScenes = serverScenes,
         favoriteScenes = favoriteScenes,
     )
-    val heroScene = heroSelection?.scene
+    val heroScene = heroSelection?.scene?.let { enrichHomeHeroScene(it, serverScenes) }
     val heroScenes = heroSelection?.playbackScenes.orEmpty()
 
     BoxWithConstraints {
@@ -591,13 +591,29 @@ private fun HomeHeroCard(
     modifier: Modifier = Modifier,
     onPlay: () -> Unit,
 ) {
-    val thumbnailModel = rememberStashThumbnailModel(scene.thumbnailUrl, serverProfile)
+    var resolvedCode by remember(scene.id, scene.studioCode) { mutableStateOf(scene.studioCode) }
+    var resolvedStudio by remember(scene.id, scene.studio) { mutableStateOf(scene.studio) }
+    LaunchedEffect(scene.id, scene.studioCode, serverProfile) {
+        if (!resolvedCode.isNullOrBlank() || serverProfile?.isConfigured() != true) return@LaunchedEffect
+        runCatching { StashGraphQlClient(serverProfile).findScene(scene.id) }
+            .onSuccess { fetched ->
+                fetched?.code?.trim()?.takeIf(String::isNotEmpty)?.let { resolvedCode = it }
+                fetched?.studioName?.trim()?.takeIf(String::isNotEmpty)?.let { resolvedStudio = it }
+            }
+    }
+    val displayScene = remember(scene, resolvedCode, resolvedStudio) {
+        scene.copy(
+            studioCode = resolvedCode,
+            studio = resolvedStudio,
+        )
+    }
+    val thumbnailModel = rememberStashThumbnailModel(displayScene.thumbnailUrl, serverProfile)
     StashHeroMediaCard(
-        title = scene.title,
-        subtitle = scene.subtitle.ifBlank { stashString(R.string.auto_kr_0383) },
+        title = displayScene.title,
+        subtitle = homeHeroSubtitle(displayScene),
         thumbnailModel = thumbnailModel,
-        thumbnailContentDescription = scene.title,
-        metadataLabels = scene.metadataBadges.map { it.label },
+        thumbnailContentDescription = displayScene.title,
+        metadataLabels = displayScene.metadataBadges.map { it.label },
         showResumeBadge = false,
         primaryActionLabel = stashString(R.string.auto_kr_0039),
         onPrimaryAction = onPlay,

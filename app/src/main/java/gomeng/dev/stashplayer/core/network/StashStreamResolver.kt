@@ -67,6 +67,7 @@ data class StashStream(
     val captionTracks: List<StashCaptionTrack> = emptyList(),
     val durationSeconds: Double? = null,
     val studioName: String? = null,
+    val studioCode: String? = null,
     val playCount: Int? = null,
     val oCounter: Int? = null,
     val rating100: Int? = null,
@@ -1128,6 +1129,7 @@ class StashGraphQlClient(
               findScene(id: ${'$'}id) {
                 id
                 title
+                code
                 date
                 details
                 performers { id name }

@@ -103,6 +103,8 @@ fun StashStream.toPlayerSceneCardModel(
     thumbnailUrl = thumbnailUrl,
     spriteImageUrl = spriteImageUrl,
     playCount = playCount,
+    studio = studioName.orEmpty(),
+    studioCode = studioCode,
 )
 
 fun buildPlayerSceneCardModel(
@@ -115,6 +117,8 @@ fun buildPlayerSceneCardModel(
     thumbnailUrl: String?,
     spriteImageUrl: String?,
     playCount: Int?,
+    studio: String = "",
+    studioCode: String? = null,
 ): SceneCardModel {
     val effectiveDurationMs = durationMs.takeIf { it > 0L }
         ?: ((durationSeconds ?: 0.0) * 1000.0).toLong().coerceAtLeast(0L)
@@ -127,10 +131,11 @@ fun buildPlayerSceneCardModel(
         id = sceneId,
         title = title,
         durationText = formatPlayerPosition(effectiveDurationMs),
-        studio = "Stash",
+        studio = studio.trim(),
         progress = progress,
         isInWatchLater = isInWatchLater,
         thumbnailUrl = thumbnailUrl ?: spriteImageUrl,
         playCount = playCount,
+        studioCode = studioCode?.trim()?.takeIf(String::isNotEmpty),
     )
 }

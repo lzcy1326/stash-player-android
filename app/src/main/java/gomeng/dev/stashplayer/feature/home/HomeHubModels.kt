@@ -107,6 +107,29 @@ fun selectHomeHeroScene(
     )
 }
 
+fun enrichHomeHeroScene(
+    hero: SceneCardModel,
+    serverScenes: List<SceneCardModel>,
+): SceneCardModel {
+    val matched = serverScenes.firstOrNull { it.id == hero.id } ?: return hero
+    val effectiveStudio = hero.studio.trim()
+        .takeIf { it.isNotEmpty() && !it.equals("Stash", ignoreCase = true) }
+        ?: matched.studio
+    return hero.copy(
+        studio = effectiveStudio,
+        studioCode = hero.studioCode?.trim()?.takeIf(String::isNotEmpty) ?: matched.studioCode,
+        metadataBadges = hero.metadataBadges.ifEmpty { matched.metadataBadges },
+    )
+}
+
+fun homeHeroSubtitle(scene: SceneCardModel): String = buildList {
+    val primary = scene.studioCode?.trim()?.takeIf { it.isNotEmpty() }
+        ?: scene.studio.trim().takeIf { it.isNotEmpty() && !it.equals("Stash", ignoreCase = true) }
+    primary?.let(::add)
+    scene.durationText.trim().takeIf { it.isNotEmpty() }?.let(::add)
+    scene.playCount?.takeIf { it > 0 }?.let { add("$it plays") }
+}.joinToString(" · ")
+
 fun buildHomeDashboardStats(
     queueCount: Int,
     watchLaterCount: Int,
