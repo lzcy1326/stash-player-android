@@ -61,8 +61,8 @@ android {
         minSdk = 29
         targetSdk = 35
         // LZCY fork versionCode = upstream code * 1,000,000 + major * 10,000 + feature * 100 + fix.
-        versionCode = 67_010_800
-        versionName = "1.15.2-lzcy1.8.0"
+        versionCode = 67_010_900
+        versionName = "1.15.2-lzcy1.9.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
@@ -195,8 +195,8 @@ dependencies {
 androidComponents {
     onVariants(selector().withBuildType("tvRelease")) { variant ->
         variant.outputs.forEach { output ->
-            output.versionCode.set(67_010_800)
-            output.versionName.set("1.15.2-lzcy1.8.0")
+            output.versionCode.set(67_010_900)
+            output.versionName.set("1.15.2-lzcy1.9.0")
         }
     }
 }
