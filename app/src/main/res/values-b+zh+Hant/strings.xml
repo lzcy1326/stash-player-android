@@ -1352,4 +1352,8 @@
     <string name="scene_editor_load_failed">載入影片資訊失敗</string>
     <string name="scene_editor_save_failed">儲存失敗</string>
     <string name="scene_editor_conflict">伺服器已變更，請重新載入</string>
+    <string name="player_seek_precision_badge">精細 1/%1$dx</string>
+    <string name="player_seek_undo_prompt">已跳轉</string>
+    <string name="player_seek_undo_action">復原</string>
+    <string name="player_zoom_reset_pill">%1$s · 重設</string>
 </resources>

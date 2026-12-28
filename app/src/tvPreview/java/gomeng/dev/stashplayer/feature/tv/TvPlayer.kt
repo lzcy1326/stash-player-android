@@ -678,7 +678,13 @@ internal fun TvPlayer(
             action != null
         },
     ) {
-        PlayerSurface(controller, aspectRatioMode, Modifier.fillMaxSize())
+        PlayerSurface(
+            controller = controller,
+            aspectRatioMode = aspectRatioMode,
+            modifier = Modifier.fillMaxSize(),
+            thumbnailUrl = stream?.thumbnailUrl ?: scene.thumbnailUrl,
+            profile = profile,
+        )
         val tvControlsBarsVisible = showControls && !hasError && !settingsOpen
         val tvStartupHintVisible = !showControls && autoAdvancePrompt == null && loadedOnce && showHint
         val tvSubtitleLayout = resolveTvSubtitleLayoutMetrics(

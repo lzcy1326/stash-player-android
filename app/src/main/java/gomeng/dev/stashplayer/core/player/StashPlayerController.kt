@@ -184,6 +184,13 @@ class StashPlayerController(
         if (view.player === player) view.player = null
     }
 
+    /** Media3 rounds the fitted texture and accepts small aspect mismatches without resizing. */
+    internal fun fittedAspectRatio(viewportWidth: Int, viewportHeight: Int): Float? {
+        val host = attached?.get()?.takeIf { it.width == viewportWidth && it.height == viewportHeight } ?: return null
+        val surface = host.videoSurfaceView?.takeIf { it.width > 0 && it.height > 0 } ?: return null
+        return surface.width.toFloat() / surface.height
+    }
+
     fun prepare(
         uri: Uri,
         title: String,

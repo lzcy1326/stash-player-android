@@ -1353,4 +1353,8 @@
     <string name="scene_editor_load_failed">Failed to load scene</string>
     <string name="scene_editor_save_failed">Failed to save changes</string>
     <string name="scene_editor_conflict">Updated on server</string>
+    <string name="player_seek_precision_badge">Fine 1/%1$dx</string>
+    <string name="player_seek_undo_prompt">Jumped</string>
+    <string name="player_seek_undo_action">Undo</string>
+    <string name="player_zoom_reset_pill">%1$s · Reset</string>
 </resources>

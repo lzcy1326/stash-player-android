@@ -140,6 +140,8 @@ fun PlayerBottomControls(
     serverProfile: StashServerProfile?,
     onSliderFractionChange: (Float) -> Unit,
     onSliderChangeFinished: () -> Unit,
+    onSliderPrecisionChange: ((Int) -> Unit)? = null,
+    onSliderCancel: (() -> Unit)? = null,
     onPlayPause: () -> Unit,
     onNextTransport: () -> Unit,
     onToggleScreenOrientation: () -> Unit,
@@ -216,6 +218,8 @@ fun PlayerBottomControls(
                     visualPolicy = chrome.seekBarVisualPolicy.copy(touchTargetHeightDp = 32),
                     onFractionChange = onSliderFractionChange,
                     onChangeFinished = onSliderChangeFinished,
+                    onPrecisionChange = onSliderPrecisionChange,
+                    onCancel = onSliderCancel,
                 )
             }
             Text(
@@ -265,6 +269,8 @@ fun PlayerBottomControls(
             visualPolicy = chrome.seekBarVisualPolicy.copy(touchTargetHeightDp = 28),
             onSliderFractionChange = onSliderFractionChange,
             onSliderChangeFinished = onSliderChangeFinished,
+            onPrecisionChange = onSliderPrecisionChange,
+            onCancel = onSliderCancel,
         )
         if (chrome.sectionOrder.contains(PlayerFullscreenBottomChromeSection.CompactTransport)) {
             PlayerLandscapeActionRow(

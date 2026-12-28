@@ -35,6 +35,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalContext
 import coil.ImageLoader
+import gomeng.dev.stashplayer.R
+import gomeng.dev.stashplayer.core.ui.i18n.stashString
 import okhttp3.OkHttpClient
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -291,6 +293,7 @@ fun PlayerOverlay(
     }
     var sliderDragging by remember { mutableStateOf(false) }
     var sliderPreviewFraction by remember { mutableFloatStateOf(0f) }
+    var seekPrecisionDivisor by remember { mutableStateOf(1) }
     var activePlaybackOptionSheet by remember { mutableStateOf<PlayerSeparatedPlaybackOptionSheet?>(null) }
     var introSkipSheetOpen by remember { mutableStateOf(false) }
     var overflowMenuOpen by remember { mutableStateOf(false) }
@@ -462,6 +465,7 @@ fun PlayerOverlay(
                     imageLoader = spriteImageLoader,
                     showProgress = !visibilityPolicy.showBottomControls,
                     isFullscreenOrLandscape = isFullscreenOrLandscape,
+                    precisionDivisor = if (sliderDragging) seekPrecisionDivisor else 1,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()
@@ -518,6 +522,15 @@ fun PlayerOverlay(
                         onSeekTo((sliderPreviewFraction * durationMs).roundToLong())
                     }
                     sliderDragging = false
+                    seekPrecisionDivisor = 1
+                    onSeekPreview(null)
+                },
+                onSliderPrecisionChange = { divisor ->
+                    seekPrecisionDivisor = divisor
+                },
+                onSliderCancel = {
+                    sliderDragging = false
+                    seekPrecisionDivisor = 1
                     onSeekPreview(null)
                 },
                 onPlayPause = onPlayPause,
@@ -703,6 +716,7 @@ private fun PlayerSeekPreviewTimelineCard(
     imageLoader: ImageLoader,
     showProgress: Boolean,
     isFullscreenOrLandscape: Boolean,
+    precisionDivisor: Int = 1,
     modifier: Modifier = Modifier,
 ) {
     val thumbWidth = if (isFullscreenOrLandscape) 192.dp else 152.dp
@@ -714,6 +728,17 @@ private fun PlayerSeekPreviewTimelineCard(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
+        if (precisionDivisor > 1) {
+            Text(
+                text = stashString(R.string.player_seek_precision_badge, precisionDivisor),
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = Color.White,
+                modifier = Modifier
+                    .background(StashColors.Primary.copy(alpha = 0.88f), RoundedCornerShape(6.dp))
+                    .padding(horizontal = 8.dp, vertical = 2.dp),
+            )
+        }
         frame?.let {
             val shape = RoundedCornerShape(8.dp)
             Box(

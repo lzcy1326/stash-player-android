@@ -4,6 +4,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateCentroid
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
@@ -70,6 +73,8 @@ fun PlayerGestureLayer(
     presentationDragEnabled: Boolean = true,
     onPresentationDragUpdate: (PlayerPresentationDragUpdate?) -> Unit = {},
     onPresentationDragRelease: (PlayerPresentationDragRelease) -> Unit = {},
+    zoomed: Boolean = false,
+    onTransform: ((zoom: Float, pan: Offset, centroid: Offset) -> Unit)? = null,
 ) {
     val latestLocked by rememberUpdatedState(locked)
     val latestCurrentPositionMs by rememberUpdatedState(currentPositionMs)
@@ -95,6 +100,8 @@ fun PlayerGestureLayer(
     val latestPresentationDragEnabled by rememberUpdatedState(presentationDragEnabled)
     val latestOnPresentationDragUpdate by rememberUpdatedState(onPresentationDragUpdate)
     val latestOnPresentationDragRelease by rememberUpdatedState(onPresentationDragRelease)
+    val latestZoomed by rememberUpdatedState(zoomed)
+    val latestOnTransform by rememberUpdatedState(onTransform)
 
     Box(
         modifier = modifier
@@ -134,6 +141,8 @@ fun PlayerGestureLayer(
                             presentationDragEnabled = { latestPresentationDragEnabled },
                             onPresentationDragUpdate = latestOnPresentationDragUpdate,
                             onPresentationDragRelease = latestOnPresentationDragRelease,
+                            zoomed = latestZoomed,
+                            onTransform = latestOnTransform,
                         )
                     ) {
                         is PlayerPointerGestureResult.Tap -> {
@@ -177,6 +186,8 @@ fun PlayerGestureLayer(
                                         presentationDragEnabled = { latestPresentationDragEnabled },
                                         onPresentationDragUpdate = latestOnPresentationDragUpdate,
                                         onPresentationDragRelease = latestOnPresentationDragRelease,
+                                        zoomed = latestZoomed,
+                                        onTransform = latestOnTransform,
                                     )
                                 ) {
                                     is PlayerPointerGestureResult.Tap -> {
@@ -236,6 +247,8 @@ private suspend fun AwaitPointerEventScope.awaitTapOrHandleDrag(
     presentationDragEnabled: () -> Boolean,
     onPresentationDragUpdate: (PlayerPresentationDragUpdate?) -> Unit,
     onPresentationDragRelease: (PlayerPresentationDragRelease) -> Unit,
+    zoomed: Boolean = false,
+    onTransform: ((zoom: Float, pan: Offset, centroid: Offset) -> Unit)? = null,
 ): PlayerPointerGestureResult {
     val dragStart = down.position
     var totalDrag = Offset.Zero
@@ -252,6 +265,7 @@ private suspend fun AwaitPointerEventScope.awaitTapOrHandleDrag(
     var dragMode = PlayerGestureMode.None
     var seekDragState = PlayerSeekDragState.Idle
     var sideControlLastTargetFraction = 0f
+    var sideControlOriginalFraction = 0f
     var sideControlVelocityYPxPerSecond = 0f
     var sideControlAccelerationYPxPerSecondSquared = 0f
     var movedPastTapSlop = false
@@ -300,6 +314,33 @@ private suspend fun AwaitPointerEventScope.awaitTapOrHandleDrag(
                         continue
                     }
                 }
+            }
+
+            if (!isLocked() && onTransform != null && event.changes.count { it.pressed } >= 2) {
+                finishFastPlaybackHoldIfNeeded()
+                if (seekDragState.active) {
+                    seekDragState = PlayerSeekDragState.Idle
+                    onSeekPreview(null)
+                }
+                // Silently restore the original value when a second finger turns a swipe into a pinch.
+                when (dragMode) {
+                    PlayerGestureMode.Brightness -> onBrightnessFraction(sideControlOriginalFraction)
+                    PlayerGestureMode.Volume -> onVolumeFraction(sideControlOriginalFraction)
+                    else -> Unit
+                }
+                onHudText(null)
+                if (presentationSession?.isPresentationActive == true) onPresentationDragUpdate(null)
+                presentationSession = null
+                var pointers = requireNotNull(event)
+                while (pointers.changes.count { it.pressed } >= 2) {
+                    val center = pointers.calculateCentroid(useCurrent = false)
+                    if (center != Offset.Unspecified) {
+                        onTransform(pointers.calculateZoom(), pointers.calculatePan(), center)
+                    }
+                    pointers.changes.forEach { it.consume() }
+                    pointers = awaitPointerEvent()
+                }
+                return PlayerPointerGestureResult.Handled
             }
 
             val change = event.changes.firstOrNull { it.id == down.id }
@@ -366,6 +407,15 @@ private suspend fun AwaitPointerEventScope.awaitTapOrHandleDrag(
                 continue
             }
 
+            if (zoomed && onTransform != null) {
+                if (movedPastTapSlop) {
+                    handledDrag = true
+                    onTransform(1f, dragAmount, change.position)
+                    change.consume()
+                }
+                continue
+            }
+
             val activePresentationSession = presentationSession?.takeIf { it.isPresentationActive }
             if (activePresentationSession != null) {
                 handledDrag = true
@@ -405,10 +455,12 @@ private suspend fun AwaitPointerEventScope.awaitTapOrHandleDrag(
                     )
                 } else if (dragMode == PlayerGestureMode.Brightness) {
                     sideControlLastTargetFraction = brightnessFraction()
+                    sideControlOriginalFraction = sideControlLastTargetFraction
                     sideControlVelocityYPxPerSecond = pointerVelocityYPxPerSecond
                     sideControlAccelerationYPxPerSecondSquared = 0f
                 } else if (dragMode == PlayerGestureMode.Volume) {
                     sideControlLastTargetFraction = volumeFraction()
+                    sideControlOriginalFraction = sideControlLastTargetFraction
                     sideControlVelocityYPxPerSecond = pointerVelocityYPxPerSecond
                     sideControlAccelerationYPxPerSecondSquared = 0f
                 }

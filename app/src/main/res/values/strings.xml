@@ -1354,5 +1354,9 @@
     <string name="scene_editor_load_failed">영상 정보를 불러오지 못했습니다</string>
     <string name="scene_editor_save_failed">저장에 실패했습니다</string>
     <string name="scene_editor_conflict">서버에서 변경되었습니다</string>
+    <string name="player_seek_precision_badge">정밀 1/%1$dx</string>
+    <string name="player_seek_undo_prompt">이동됨</string>
+    <string name="player_seek_undo_action">되돌리기</string>
+    <string name="player_zoom_reset_pill">%1$s · 초기화</string>
 </resources>
 

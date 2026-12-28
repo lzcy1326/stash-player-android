@@ -1352,4 +1352,8 @@
     <string name="scene_editor_load_failed">加载影片信息失败</string>
     <string name="scene_editor_save_failed">保存失败</string>
     <string name="scene_editor_conflict">服务端已变更，请重新加载</string>
+    <string name="player_seek_precision_badge">精细 1/%1$dx</string>
+    <string name="player_seek_undo_prompt">已跳转</string>
+    <string name="player_seek_undo_action">撤销</string>
+    <string name="player_zoom_reset_pill">%1$s · 重置</string>
 </resources>

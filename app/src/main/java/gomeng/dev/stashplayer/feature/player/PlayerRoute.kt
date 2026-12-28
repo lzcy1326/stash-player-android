@@ -11,6 +11,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
@@ -47,14 +49,18 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -145,7 +151,9 @@ import gomeng.dev.stashplayer.core.player.StashPlaybackSessionService
 import gomeng.dev.stashplayer.core.player.SubtitleLanguagePreference
 import gomeng.dev.stashplayer.core.player.SubtitlePosition
 import gomeng.dev.stashplayer.core.player.SubtitleTextAlignment
+import gomeng.dev.stashplayer.core.player.VideoZoom
 import gomeng.dev.stashplayer.core.player.VolumeController
+import gomeng.dev.stashplayer.core.player.shouldOfferSeekUndo
 import gomeng.dev.stashplayer.core.player.applyPlayerPlaylistDeleteResult
 import gomeng.dev.stashplayer.core.player.buildPlayerPlaylistUiItems
 import gomeng.dev.stashplayer.core.player.buildPlayerOverlayQuickActionStates
@@ -739,6 +747,21 @@ private fun RealPlayerRoute(
     var identifySceneRunning by remember(stream.sceneId) { mutableStateOf(false) }
     var sceneEditorOpen by remember(stream.sceneId) { mutableStateOf(false) }
     var editedScene by remember(stream.sceneId) { mutableStateOf<StashSceneEditor?>(null) }
+    var videoZoom by remember(stream.sceneId, aspectRatioMode) { mutableStateOf(VideoZoom()) }
+    var playerViewportSize by remember { mutableStateOf(IntSize.Zero) }
+    var seekUndoTargetMs by remember(stream.sceneId) { mutableStateOf<Long?>(null) }
+    LaunchedEffect(pictureInPictureActive) {
+        if (pictureInPictureActive) {
+            videoZoom = VideoZoom()
+            seekUndoTargetMs = null
+        }
+    }
+    LaunchedEffect(seekUndoTargetMs) {
+        if (seekUndoTargetMs != null) {
+            delay(5_000L)
+            seekUndoTargetMs = null
+        }
+    }
     val effectiveSceneTitle = editedScene?.title?.takeIf { it.isNotBlank() } ?: stream.title
     val effectiveSceneTags = editedScene?.tags ?: stream.tags
     val dismissStashTagDialog: () -> Unit = {
@@ -1484,8 +1507,9 @@ private fun RealPlayerRoute(
         { targetPositionMs -> findStashSpriteAtTime(spriteFrames, targetPositionMs / 1000.0) }
     }
 
-    val seekTo: (Long) -> Unit = { targetPositionMs ->
+    fun performSeekTo(targetPositionMs: Long, offerUndo: Boolean) {
         markPlayerInteraction()
+        val fromMs = controller.player.currentPosition.coerceAtLeast(0L)
         val update = PlayerSeekPreviewController.releaseSeek(
             state = seekPreviewState,
             targetPositionMs = targetPositionMs,
@@ -1497,7 +1521,15 @@ private fun RealPlayerRoute(
         resumeSaveState = PlayerResumeSyncPolicy.markSeekForResumeSave(resumeSaveState, update.markResumeSaveAtMs)
         controller.seekTo(update.targetPositionMs, resumePlayback = update.resumePlayback)
         positionMs = update.targetPositionMs
+        seekUndoTargetMs = if (offerUndo && shouldOfferSeekUndo(fromMs, update.targetPositionMs)) {
+            fromMs
+        } else if (!offerUndo) {
+            null
+        } else {
+            seekUndoTargetMs
+        }
     }
+    val seekTo: (Long) -> Unit = { targetPositionMs -> performSeekTo(targetPositionMs, offerUndo = true) }
     val seekBy: (Long) -> Unit = { deltaMs ->
         val basePositionMs = controller.player.currentPosition.coerceAtLeast(0L)
         seekTo(basePositionMs + deltaMs)
@@ -2224,7 +2256,7 @@ private fun RealPlayerRoute(
             Spacer(modifier = Modifier.fillMaxWidth().statusBarsPadding())
         }
         Box(
-            modifier = if (showPortraitWatchPage && presentationDragUpdate == null) {
+            modifier = (if (showPortraitWatchPage && presentationDragUpdate == null) {
                 Modifier
                     .fillMaxWidth()
                     .aspectRatio(16f / 9f)
@@ -2234,11 +2266,17 @@ private fun RealPlayerRoute(
                     .fillMaxWidth()
                     .weight(1f)
                     .background(Color.Black)
-            },
+            }).onSizeChanged { playerViewportSize = it },
         ) {
         PlayerSurface(
             controller = controller,
             aspectRatioMode = aspectRatioMode,
+            transformable = true,
+            zoom = videoZoom.scale,
+            panX = videoZoom.x,
+            panY = videoZoom.y,
+            thumbnailUrl = stream.thumbnailUrl,
+            profile = profile,
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
@@ -2291,6 +2329,30 @@ private fun RealPlayerRoute(
                 updatePresentationDrag(update)
             },
             onPresentationDragRelease = ::releasePresentationDrag,
+            zoomed = videoZoom.scale > 1.01f,
+            onTransform = { factor, pan, centroid ->
+                markPlayerInteraction()
+                val w = playerViewportSize.width.toFloat()
+                val h = playerViewportSize.height.toFloat()
+                if (w > 0f && h > 0f) {
+                    val aspect = controller.fittedAspectRatio(playerViewportSize.width, playerViewportSize.height)
+                        ?: stream.width?.takeIf { it > 0 }?.let { sw ->
+                            stream.height?.takeIf { it > 0 }?.let { sh -> sw.toFloat() / sh.toFloat() }
+                        }
+                        ?: (w / h)
+                    videoZoom = videoZoom.transform(
+                        factor = factor,
+                        dx = pan.x,
+                        dy = pan.y,
+                        focusX = centroid.x - w / 2f,
+                        focusY = centroid.y - h / 2f,
+                        width = w,
+                        height = h,
+                        contentAspect = aspect,
+                        mode = aspectRatioMode,
+                    )
+                }
+            },
         )
 
         val subtitleOverlayVisibilityPolicy = resolvePlayerOverlayVisibilityPolicy(
@@ -2338,6 +2400,63 @@ private fun RealPlayerRoute(
                         )
                     },
             )
+        }
+
+        if (!pictureInPictureActive && videoZoom.scale > 1.01f) {
+            val zoomText = String.format(java.util.Locale.US, "%.1fx", videoZoom.scale)
+            Text(
+                text = stashString(R.string.player_zoom_reset_pill, zoomText),
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = Color.White,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .statusBarsPadding()
+                    .padding(top = 12.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.64f))
+                    .clickable {
+                        markPlayerInteraction()
+                        videoZoom = VideoZoom()
+                    }
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+            )
+        }
+
+        if (!pictureInPictureActive && seekUndoTargetMs != null && seekPreview == null) {
+            val undoTarget = seekUndoTargetMs!!
+            val bottomOffset = if (controlsVisible) {
+                if (isLandscape || fullscreenChromeActive) 84.dp else 48.dp
+            } else {
+                20.dp
+            }
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(bottom = bottomOffset)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.76f))
+                    .padding(start = 14.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "${stashString(R.string.player_seek_undo_prompt)} · ${formatPlayerPosition(undoTarget)}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.White,
+                )
+                Text(
+                    text = stashString(R.string.player_seek_undo_action),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable { performSeekTo(undoTarget, offerUndo = false) }
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                )
+            }
         }
 
         if (!pictureInPictureActive) {
